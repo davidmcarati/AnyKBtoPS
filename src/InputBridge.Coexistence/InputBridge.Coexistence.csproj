@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Read-only observation of game controllers. Opens HID devices with ZERO access rights
+    (attributes/capabilities only): it can never read input reports, write output reports,
+    or obtain exclusive access to a physical controller (spec 9.1).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>InputBridge.Coexistence</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InputBridge.Core\InputBridge.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="InputBridge.UnitTests" />
+  </ItemGroup>
+</Project>

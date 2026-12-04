@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    Central package management: every dependency and its exact version lives here.
+    Adding a package requires an entry in docs/DEPENDENCIES.md (purpose, license, security notes).
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Runtime -->
+    <PackageVersion Include="Nefarius.ViGEm.Client" Version="1.21.256" />
+
+    <!-- Tests only (never shipped) -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+</Project>

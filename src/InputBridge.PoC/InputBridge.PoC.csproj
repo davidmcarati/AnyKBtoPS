@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Phase 0 console probe. Creates a virtual controller, sends scripted test reports and lists
+    controllers so coexistence with a physical DualSense in unmodified Chiaki-ng can be verified
+    by hand (docs/PHASE0-TEST-PLAN.md). No keyboard/mouse capture, no hooks, no network.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>InputBridge.PoC</RootNamespace>
+    <AssemblyName>AnyKBtoPS.Probe</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InputBridge.Core\InputBridge.Core.csproj" />
+    <ProjectReference Include="..\InputBridge.Backend.ViGEm\InputBridge.Backend.ViGEm.csproj" />
+    <ProjectReference Include="..\InputBridge.Coexistence\InputBridge.Coexistence.csproj" />
+  </ItemGroup>
+</Project>

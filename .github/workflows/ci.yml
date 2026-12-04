@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      CI: true
+    steps:
+      # Actions pinned to full commit SHAs (tag in comment) for supply-chain safety.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore (locked)
+        run: dotnet restore AnyKBtoPS.slnx --locked-mode
+
+      - name: Build
+        run: dotnet build AnyKBtoPS.slnx -c Release --no-restore
+
+      - name: Unit tests
+        run: dotnet test --solution AnyKBtoPS.slnx -c Release --no-build
+
+      - name: Vulnerable package check
+        shell: pwsh
+        run: |
+          $report = dotnet list AnyKBtoPS.slnx package --vulnerable --include-transitive
+          $report
+          if ($report -match 'has the following vulnerable packages') { exit 1 }
