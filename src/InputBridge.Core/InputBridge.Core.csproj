@@ -6,6 +6,5 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>InputBridge.Core</RootNamespace>
-    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 </Project>

@@ -35,4 +35,5 @@ Find the root cause, fix it, and add a regression test. Add an analyzer rule if 
 
 - **PR-1 (2026-12-05):** xUnit `InlineData(-0f)` and `InlineData(0f)` count as duplicates (`xUnit1025`). Test negative zero in a separate `[Fact]`.
 - **PR-2 (2026-12-05):** On .NET 10, `dotnet test` with xUnit v3 needs `global.json` → `"test": { "runner": "Microsoft.Testing.Platform" }`. Run it as `dotnet test --solution …`.
+- **PR-4 (2026-12-05):** Do not set `IsAotCompatible`/`IsTrimmable`/`PublishAot` in libraries without pinning the SDK: they add an implicit `Microsoft.NET.ILLink.Tasks` reference versioned to the SDK's runtime patch, which breaks locked-mode restore (NU1004) when CI installs a different SDK. `global.json` pins the exact SDK (`rollForward: latestPatch`).
 - **PR-3 (2026-12-05):** Do not set `SupportedOSPlatformVersion` higher than the TFM's platform version (NETSDK1135). Use plain `net10.0-windows` unless a versioned TFM is really required.
