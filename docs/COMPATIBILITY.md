@@ -26,6 +26,8 @@ Compatibility is claimed **only** from recorded hardware tests (spec §18). Bein
 | 2026-12-05 | Unit tests (146) | Pass |
 | 2026-12-05 | DualSense over Bluetooth (simple mode, report 0x01, ~626 reports/s) next to the virtual DS4: both listed by Windows at the same time | Pass |
 | 2026-12-05 | Hardware test step 1 (first attempt): the idle DualSense looked "in use" because the report counter was parsed as the mute button, so the virtual pad was held neutral | **Fail → fixed** (PR-8), regression test from captured bytes |
+| 2026-12-05 | Hardware test step 1 (after the fix): the DualSense shows "connected" while idle and "in use" while touched (Bluetooth) | Pass (observed by the owner) |
+| 2026-12-05 | Hardware test step 2: global capture; WASD, mouse and LMB drive the virtual pad (live view and joy.cpl) | Pass (observed by the owner) |
 | 2026-12-05 | App killed with `Stop-Process -Force` (crash simulation, P0-14c) while the virtual DS4 was connected | Pass: ViGEmBus removed the virtual DS4 by itself (gone from the HID list 2 s later). DualSense not connected during this test. |
 | 2026-12-05 | `AnyKBtoPS.Probe --list` without ViGEmBus installed | Reports `DriverMissing` with the official link and exits with code 2. HID listing works (one non-Sony HID gamepad collection found and shown as physical/USB). |
 
