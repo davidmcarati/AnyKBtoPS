@@ -8,7 +8,7 @@ Results from [PHASE0-TEST-PLAN.md](PHASE0-TEST-PLAN.md). Only what the owner act
 
 | Date | Windows | ViGEmBus | Chiaki-ng | SmoovPlay | DualSense link | Virtual type | Result | Notes |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-05 | Windows 11 (10.0.26300) | 1.22.0 (driver 1.21.442.0) | 1.10.1 (unmodified) | not tested | Bluetooth (not used in this run) | DualShock 4 | **Keyboard/mouse → PS5: pass.** Astro's Playroom: WASD movement, mouse camera and buttons work, latency feels low. Camera turns slowly at the default settings (expected, see CALIBRATION.md). | DualSense haptics, adaptive triggers and gyro next to the virtual pad: **not reported yet** |
+| 2026-12-05 | Windows 11 (10.0.26300) | 1.22.0 (driver 1.21.442.0) | 1.10.1 (unmodified) | not tested | Bluetooth (not used in this run) | DualShock 4 | **Keyboard/mouse → PS5: pass.** Astro's Playroom: WASD movement, mouse camera and buttons work, latency feels low. Camera turns slowly at the default settings (expected, see CALIBRATION.md). | **DualSense next to the virtual pad: pass.** The owner reports that haptics/vibration and adaptive trigger resistance work while the virtual pad is connected. Gyro was not confirmed separately ("everything else works"); risk R1 stays open until it is checked explicitly. |
 
 ## Driver installer verification
 
