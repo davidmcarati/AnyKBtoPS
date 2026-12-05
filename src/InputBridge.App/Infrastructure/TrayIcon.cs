@@ -52,6 +52,9 @@ internal sealed partial class TrayIcon : IDisposable
 
     public void SetTooltip(string text) => _icon.Text = text.Length > 63 ? text[..63] : text;
 
+    /// <summary>Windows notification next to the tray icon.</summary>
+    public void ShowHint(string title, string text) => _icon.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.Info);
+
     public void Dispose()
     {
         _icon.Visible = false;

@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private ILivePage? _current;
     private Action<string>? _pendingBind;
     private bool _exiting;
+    private bool _trayHintShown;
 
     public MainWindow(AppState state, string? screenshotDir)
     {
@@ -139,8 +140,7 @@ public partial class MainWindow : Window
         if (!_exiting && _state.Settings.CloseBehavior == CloseBehavior.MinimizeToTray && _screenshotDir is null)
         {
             e.Cancel = true;
-            Hide();
-            _tray.SetTooltip("AnyKBtoPS is running in the tray");
+            HideToTray();
             return;
         }
 
@@ -160,9 +160,22 @@ public partial class MainWindow : Window
     protected override void OnStateChanged(EventArgs e)
     {
         base.OnStateChanged(e);
-        if (WindowState == WindowState.Minimized && _state.Settings.MinimizeToTray)
+        if (WindowState == WindowState.Minimized && _state.Settings.MinimizeToTray && _screenshotDir is null)
         {
-            Hide();
+            HideToTray();
+        }
+    }
+
+    /// <summary>Hides the window and tells the user where it went (once per session).</summary>
+    private void HideToTray()
+    {
+        Hide();
+        if (!_trayHintShown)
+        {
+            _trayHintShown = true;
+            _tray.ShowHint(
+                "AnyKBtoPS is still running",
+                $"It is in the system tray. Double-click the icon or start AnyKBtoPS again to open it. Capture hotkey: {_state.Working.Hotkeys.ToggleCapture}.");
         }
     }
 
@@ -258,7 +271,7 @@ public partial class MainWindow : Window
 
     private void OnEmergency(object sender, RoutedEventArgs e) => _state.Engine.EmergencyRelease();
 
-    private void ShowFromTray()
+    internal void ShowFromTray()
     {
         Show();
         WindowState = WindowState.Normal;
