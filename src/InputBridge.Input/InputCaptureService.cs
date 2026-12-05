@@ -85,6 +85,8 @@ public sealed unsafe class InputCaptureService : IDisposable
     private readonly Lock _optionsGate = new();
     private CaptureOptions _options;
     private nint _hwnd;
+    private nint _shield;
+    private volatile bool _ownFocused;
     private nint _keyboardHook;
     private nint _mouseHook;
     private nint _foregroundHook;
@@ -137,7 +139,8 @@ public sealed unsafe class InputCaptureService : IDisposable
         get
         {
             var options = Options;
-            return _armed && options.Mode != CaptureMode.Disabled && (options.Mode == CaptureMode.Global || _targetFocused);
+            // Never while AnyKBtoPS itself has focus: its own window must always stay usable.
+            return _armed && !_ownFocused && options.Mode != CaptureMode.Disabled && (options.Mode == CaptureMode.Global || _targetFocused);
         }
     }
 
@@ -218,6 +221,7 @@ public sealed unsafe class InputCaptureService : IDisposable
 
             // A hidden top-level window (not message-only) so it also receives power/session broadcasts.
             _hwnd = CreateWindowExW(0, className, "AnyKBtoPS input", 0, 0, 0, 0, 0, 0, 0, wc.hInstance, 0);
+            CreateCursorShield(wc.hInstance);
             WTSRegisterSessionNotification(_hwnd, NOTIFY_FOR_THIS_SESSION);
             _foregroundHook = SetWinEventHook(
                 EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0,
@@ -239,6 +243,11 @@ public sealed unsafe class InputCaptureService : IDisposable
             if (_foregroundHook != 0)
             {
                 UnhookWinEvent(_foregroundHook);
+            }
+
+            if (_shield != 0)
+            {
+                DestroyWindow(_shield);
             }
 
             if (_hwnd != 0)
@@ -365,7 +374,7 @@ public sealed unsafe class InputCaptureService : IDisposable
         _armed = false;
         RemoveHooks();
         KillTimer(_hwnd, CursorTimerId);
-        ClipCursor(null);
+        ReleaseCursor();
         UpdateRawRegistration();
         _buffer.ReleaseAll();
         Array.Clear(_suppressedDown);
@@ -708,6 +717,8 @@ public sealed unsafe class InputCaptureService : IDisposable
 
     private void UpdateForeground(nint hwnd)
     {
+        GetWindowThreadProcessId(hwnd, out var pid);
+        _ownFocused = hwnd != 0 && pid == (uint)Environment.ProcessId;
         var name = ProcessNameOf(hwnd);
         _foregroundProcess = name;
         var targets = Options.TargetProcesses;
@@ -756,25 +767,82 @@ public sealed unsafe class InputCaptureService : IDisposable
         }
     }
 
-    /// <summary>Keeps the cursor in the middle of the focused target window while capture is effective.</summary>
+    /// <summary>
+    /// While capture is effective: pins the cursor to one pixel in the middle of the focused game
+    /// window and hides it under a tiny invisible, non-activating window. Mouse motion still arrives
+    /// through Raw Input. Everything is undone on disarm, focus loss, lock and suspend.
+    /// </summary>
     private void UpdateCursorClip()
     {
         if (!_armed || !Effective || !Options.LockCursor)
         {
-            ClipCursor(null);
+            ReleaseCursor();
             return;
         }
 
         var hwnd = GetForegroundWindow();
         if (hwnd == 0 || !GetClientRect(hwnd, out var client))
         {
-            ClipCursor(null);
+            ReleaseCursor();
             return;
         }
 
         var center = new POINT { X = (client.Right - client.Left) / 2, Y = (client.Bottom - client.Top) / 2 };
         ClientToScreen(hwnd, ref center);
-        var rect = new RECT { Left = center.X - 20, Top = center.Y - 20, Right = center.X + 20, Bottom = center.Y + 20 };
+        var rect = new RECT { Left = center.X, Top = center.Y, Right = center.X + 1, Bottom = center.Y + 1 };
         ClipCursor(&rect);
+        if (_shield != 0)
+        {
+            SetWindowPos(_shield, HWND_TOPMOST, center.X - 24, center.Y - 24, 48, 48, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+    }
+
+    private void ReleaseCursor()
+    {
+        ClipCursor(null);
+        if (_shield != 0)
+        {
+            ShowWindow(_shield, SW_HIDE);
+        }
+    }
+
+    private void CreateCursorShield(nint instance)
+    {
+        var className = "AnyKBtoPS.CursorShield." + Environment.ProcessId;
+        var classNamePtr = Marshal.StringToHGlobalUni(className);
+        var wc = new WNDCLASSEXW
+        {
+            cbSize = (uint)sizeof(WNDCLASSEXW),
+            lpfnWndProc = (nint)(delegate* unmanaged<nint, uint, nuint, nint, nint>)&ShieldProc,
+            hInstance = instance,
+            lpszClassName = classNamePtr,
+        };
+        RegisterClassExW(wc);
+        _shield = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
+            className, string.Empty, WS_POPUP, 0, 0, 48, 48, 0, 0, instance, 0);
+        if (_shield != 0)
+        {
+            // Alpha 1/255: invisible, but still under the pointer so the cursor can be hidden.
+            SetLayeredWindowAttributes(_shield, 0, 1, LWA_ALPHA);
+        }
+
+        // The class name must stay valid while the class is registered (process lifetime).
+        _ = classNamePtr;
+    }
+
+    [UnmanagedCallersOnly]
+    private static nint ShieldProc(nint hwnd, uint msg, nuint wParam, nint lParam)
+    {
+        switch (msg)
+        {
+            case WM_SETCURSOR:
+                SetCursor(0);
+                return 1;
+            case WM_MOUSEACTIVATE:
+                return MA_NOACTIVATE;
+            default:
+                return DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
     }
 }
