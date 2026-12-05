@@ -77,6 +77,17 @@ public sealed class ProfileStore
         WriteAtomic(PathFor(profile), ProfileJson.Serialize(profile));
     }
 
+    /// <summary>Moves a profile file aside as "*.backup-&lt;time&gt;.json.bak" (kept, never loaded).</summary>
+    public void Backup(Profile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var path = PathFor(profile);
+        if (File.Exists(path))
+        {
+            File.Move(path, Path.ChangeExtension(path, null) + $".backup-{DateTime.Now:yyyyMMdd-HHmmss}.json.bak", overwrite: true);
+        }
+    }
+
     public void Delete(Profile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);

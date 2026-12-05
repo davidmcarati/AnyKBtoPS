@@ -90,6 +90,24 @@ public sealed class MappingEngine
 
     public bool FineControlActive => _fineLayer >= 0 && _active[_fineLayer];
 
+    /// <summary>Bit i set = layer i active in the last evaluated frame.</summary>
+    public uint ActiveLayerMask
+    {
+        get
+        {
+            uint mask = 0;
+            for (var li = 0; li < _active.Length && li < 32; li++)
+            {
+                if (_active[li])
+                {
+                    mask |= 1u << li;
+                }
+            }
+
+            return mask;
+        }
+    }
+
     /// <summary>Layer chosen with the "next layer" hotkey or the UI (0 = base only).</summary>
     public int SelectedLayer => _selectedLayer;
 
@@ -166,6 +184,11 @@ public sealed class MappingEngine
             if (!layer.ToggleKey.IsNone)
             {
                 _previousOrder[layer.ToggleKey.Code] = frame.PressOrder(layer.ToggleKey);
+            }
+
+            if (!layer.SelectKey.IsNone)
+            {
+                _previousOrder[layer.SelectKey.Code] = frame.PressOrder(layer.SelectKey);
             }
         }
     }
@@ -345,6 +368,24 @@ public sealed class MappingEngine
 
     private void UpdateLayers(InputFrame frame)
     {
+        // Mode select keys first (e.g. 1 = on foot, 2 = driving): a press selects that layer.
+        for (var li = 0; li < _layers.Length; li++)
+        {
+            var key = _layers[li].SelectKey;
+            if (key.IsNone)
+            {
+                continue;
+            }
+
+            var order = frame.PressOrder(key);
+            if (order != 0 && order != _previousOrder[key.Code])
+            {
+                _selectedLayer = li;
+            }
+
+            _previousOrder[key.Code] = order;
+        }
+
         for (var li = 0; li < _layers.Length; li++)
         {
             var layer = _layers[li];
@@ -632,6 +673,7 @@ public sealed class MappingEngine
             Index = index;
             HoldKey = KeyNames.TryParse(layer.HoldKey, out var hold) ? hold : InputKey.None;
             ToggleKey = KeyNames.TryParse(layer.ToggleKey, out var toggle) ? toggle : InputKey.None;
+            SelectKey = KeyNames.TryParse(layer.SelectKey, out var select) ? select : InputKey.None;
             IsFineControl = layer.IsFineControl;
             Movement = layer.Movement is null ? null : new CompiledMovement(layer.Movement);
             if (layer.Mouse is { } mouse)
@@ -650,6 +692,8 @@ public sealed class MappingEngine
         public InputKey HoldKey { get; }
 
         public InputKey ToggleKey { get; }
+
+        public InputKey SelectKey { get; }
 
         public bool IsFineControl { get; }
 

@@ -65,6 +65,8 @@ public sealed class ControllerVisual : FrameworkElement
 
     public event EventHandler<ControllerAction>? ActionClicked;
 
+    public event EventHandler<ControllerAction>? ActionDoubleClicked;
+
     public ControllerState State
     {
         get => (ControllerState)GetValue(StateProperty);
@@ -94,7 +96,15 @@ public sealed class ControllerVisual : FrameworkElement
         {
             if (_hit[i].Bounds.Contains(design))
             {
-                ActionClicked?.Invoke(this, _hit[i].Action);
+                if (e.ClickCount >= 2)
+                {
+                    ActionDoubleClicked?.Invoke(this, _hit[i].Action);
+                }
+                else
+                {
+                    ActionClicked?.Invoke(this, _hit[i].Action);
+                }
+
                 e.Handled = true;
                 return;
             }

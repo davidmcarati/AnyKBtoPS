@@ -58,6 +58,8 @@ public sealed class BridgeEngine : IDisposable
     private MappingDiagnostics _diagnostics;
     private string[] _activeLayers = [];
     private bool _fineControl;
+    private int _selectedLayer;
+    private uint _activeMask;
     private long _ticks;
     private long _missed;
     private long _conflicts;
@@ -195,6 +197,8 @@ public sealed class BridgeEngine : IDisposable
         MappingDiagnostics diagnostics;
         string[] layers;
         bool fine;
+        int selected;
+        uint mask;
         InputSource source;
         bool priority;
         lock (_stateGate)
@@ -203,6 +207,8 @@ public sealed class BridgeEngine : IDisposable
             diagnostics = _diagnostics;
             layers = _activeLayers;
             fine = _fineControl;
+            selected = _selectedLayer;
+            mask = _activeMask;
             source = _source;
             priority = _physicalPriority;
         }
@@ -225,6 +231,8 @@ public sealed class BridgeEngine : IDisposable
             ProfileName = _profile.Name,
             ActiveLayers = layers,
             FineControl = fine,
+            SelectedLayer = selected,
+            ActiveLayerMask = mask,
             TargetRateHz = _profile.UpdateRateHz,
             HighResolutionTimer = _highResTimer,
             Ticks = Interlocked.Read(ref _ticks),
@@ -466,6 +474,8 @@ public sealed class BridgeEngine : IDisposable
             _diagnostics = diagnostics;
             _source = source;
             _fineControl = mapping.FineControlActive;
+            _selectedLayer = mapping.SelectedLayer;
+            _activeMask = mapping.ActiveLayerMask;
             if (_activeLayers.Length != CountActive(mapping) || LayersChanged(mapping))
             {
                 _activeLayers = [.. Enumerable.Range(0, mapping.LayerCount).Where(mapping.IsLayerActive).Select(mapping.LayerName)];

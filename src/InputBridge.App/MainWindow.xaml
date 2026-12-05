@@ -37,8 +37,8 @@
     <!-- Navigation -->
     <ListBox x:Name="Nav" Grid.Row="1" Grid.Column="0" Margin="10,6,6,10" BorderThickness="0" Background="Transparent"
              SelectionChanged="OnNavigate" FontSize="14">
-      <ListBoxItem Content="Dashboard" Padding="12,10" />
-      <ListBoxItem Content="Controller &amp; bindings" Padding="12,10" />
+      <ListBoxItem Content="Play" Padding="12,10" />
+      <ListBoxItem Content="All bindings (advanced)" Padding="12,10" />
       <ListBoxItem Content="Mouse aiming" Padding="12,10" />
       <ListBoxItem Content="Triggers" Padding="12,10" />
       <ListBoxItem Content="Layers &amp; profiles" Padding="12,10" />

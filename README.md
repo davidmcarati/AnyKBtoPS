@@ -27,7 +27,8 @@ The app is game-independent. Game-specific behaviour lives in JSON profiles. The
   - **reset**
   - walk modifier
   - ramped steering
-- **Layers**: base plus hold, toggle and hotkey-selected layers, with inheritance and per-layer mouse settings. One key can press several buttons, e.g. `CapsLock` → L3 + R3 for Focus in GTA VI.
+- **Play page**: pick the game from tiles (GTA VI, GTA V, Generic or your own), switch modes with the number row (1 on foot, 2 driving, 3 sniper, 4 mini-games, 5 menu), see the key for every button on the controller picture, and double-click any button, stick or mode to re-bind it. The mouse settings for the current game are on the same page and are saved right away.
+- **Layers**: base plus hold, toggle and number-row select layers, with inheritance and per-layer mouse settings. One key can press several buttons, e.g. `CapsLock` → L3 + R3 for Focus in GTA VI.
 - **Coexistence with the DualSense**: Chiaki-ng merges both pads. AnyKBtoPS watches the DualSense read-only, with drift thresholds and hysteresis. When you use it, all virtual input is released, including persistent trigger values. Keyboard and mouse resume on your next deliberate key press or mouse movement.
 - **Safety**:
   - capture is never started automatically, and works only while the Chiaki window has focus (global capture must be chosen explicitly)

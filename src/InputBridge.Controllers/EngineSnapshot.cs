@@ -47,6 +47,12 @@ public sealed record EngineSnapshot
 
     public required bool FineControl { get; init; }
 
+    /// <summary>Layer chosen with a select key / next-layer hotkey (0 = base only).</summary>
+    public required int SelectedLayer { get; init; }
+
+    /// <summary>Bit i set = layer i active.</summary>
+    public required uint ActiveLayerMask { get; init; }
+
     public required int TargetRateHz { get; init; }
 
     public required bool HighResolutionTimer { get; init; }

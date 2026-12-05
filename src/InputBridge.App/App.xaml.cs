@@ -15,28 +15,6 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        _singleInstance = new Mutex(true, "AnyKBtoPS.SingleInstance", out var first);
-        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "AnyKBtoPS.ShowWindow");
-        if (!first)
-        {
-            // Already running (possibly hidden in the tray): bring that window back instead of starting twice.
-            _showSignal.Set();
-            _singleInstance.Dispose();
-            _singleInstance = null;
-            Shutdown();
-            return;
-        }
-
-        var listener = new Thread(() =>
-        {
-            while (_showSignal.WaitOne())
-            {
-                Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.ShowFromTray());
-            }
-        })
-        { IsBackground = true, Name = "AnyKBtoPS.ShowListener" };
-        listener.Start();
-
         string? screenshotDir = null;
         for (var i = 0; i < e.Args.Length - 1; i++)
         {
@@ -44,6 +22,11 @@ public partial class App : Application
             {
                 screenshotDir = e.Args[i + 1];
             }
+        }
+
+        if (screenshotDir is null && !ClaimSingleInstance())
+        {
+            return;
         }
 
         try
@@ -60,6 +43,37 @@ public partial class App : Application
         var window = new MainWindow(_state, screenshotDir);
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>
+    /// Only one interactive instance runs; starting it again brings the running window back.
+    /// Screenshot mode (--screenshots) skips this so documentation images can be made at any time.
+    /// </summary>
+    private bool ClaimSingleInstance()
+    {
+        _singleInstance = new Mutex(true, "AnyKBtoPS.SingleInstance", out var first);
+        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "AnyKBtoPS.ShowWindow");
+        if (!first)
+        {
+            // Already running (possibly hidden in the tray): bring that window back instead of starting twice.
+            _showSignal.Set();
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            Shutdown();
+            return false;
+        }
+
+        var listener = new Thread(() =>
+        {
+            while (_showSignal.WaitOne())
+            {
+                Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.ShowFromTray());
+            }
+        })
+        { IsBackground = true, Name = "AnyKBtoPS.ShowListener" };
+        listener.Start();
+
+        return true;
     }
 
     protected override void OnExit(ExitEventArgs e)

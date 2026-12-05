@@ -36,6 +36,18 @@ public sealed class ProfileTests : IDisposable
     }
 
     [Fact]
+    public void Gta_modes_use_the_top_number_row()
+    {
+        var keys = DefaultProfiles.GtaSix().Layers.Where(l => l.SelectKey is not null).ToDictionary(l => l.SelectKey!, l => l.Name);
+        Assert.Equal("On Foot", keys["1"]);
+        Assert.Equal("Driving", keys["2"]);
+        Assert.Equal("Sniper Aiming", keys["3"]);
+        Assert.Equal("Mini-Games", keys["4"]);
+        Assert.Equal("Menu Navigation", keys["5"]);
+        Assert.DoesNotContain(DefaultProfiles.GtaSix().Layers[0].Bindings, b => b.Input is "1" or "2" or "3" or "4" or "5");
+    }
+
+    [Fact]
     public void Json_round_trip_preserves_profile()
     {
         var original = DefaultProfiles.GtaSix();

@@ -161,6 +161,32 @@ public class MappingEngineTests
     }
 
     [Fact]
+    public void Select_keys_switch_modes()
+    {
+        var baseLayer = Base(B("Space", ControllerAction.Cross));
+        baseLayer.SelectKey = "1";
+        var engine = new MappingEngine(Make(
+            baseLayer,
+            new MappingLayer { Name = "Driving", SelectKey = "2", Bindings = [B("Space", ControllerAction.R1)] },
+            new MappingLayer { Name = "Menu", SelectKey = "3", Bindings = [B("Space", ControllerAction.Circle)] }));
+        var f = new TestFrames();
+
+        Eval(engine, f.Press("2").Next());
+        Eval(engine, f.Release("2").Next());
+        Assert.Equal(1, engine.SelectedLayer);
+        Assert.Equal(ControllerButtons.R1, Eval(engine, f.Press("Space").Next()).Buttons);
+
+        Eval(engine, f.Release("Space").Press("3").Next());
+        Assert.Equal(2, engine.SelectedLayer);
+        Assert.False(engine.IsLayerActive(1));
+
+        Eval(engine, f.Release("3").Press("1").Next());
+        Assert.Equal(0, engine.SelectedLayer);
+        Assert.Equal(ControllerButtons.Cross, Eval(engine, f.Release("1").Press("Space").Next()).Buttons);
+        Assert.Equal(1u, engine.ActiveLayerMask);
+    }
+
+    [Fact]
     public void Progressive_press_rises_over_rise_time_and_releases()
     {
         var engine = new MappingEngine(Make(new MappingLayer

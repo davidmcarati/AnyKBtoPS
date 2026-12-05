@@ -52,6 +52,7 @@ public static class ProfileValidator
             var where = $"Layer '{layer.Name}'";
             CheckOptionalKey(layer.HoldKey, $"{where} hold key", errors);
             CheckOptionalKey(layer.ToggleKey, $"{where} toggle key", errors);
+            CheckOptionalKey(layer.SelectKey, $"{where} select key", errors);
             CheckOptionalKey(layer.Movement?.SlowModifier, $"{where} slow modifier", errors);
 
             if (layer.Mouse is { } mouse)

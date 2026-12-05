@@ -9,13 +9,15 @@ namespace InputBridge.Profiles;
 public static class DefaultProfiles
 {
     public const string GtaSixId = "builtin0gta6";
+    public const string GtaFiveId = "builtin0gta5";
     public const string GenericId = "builtin0generic";
 
-    public static IReadOnlyList<Profile> All() => [GtaSix(), Generic()];
+    public static IReadOnlyList<Profile> All() => [GtaSix(), GtaFive(), Generic()];
 
     public static Profile? ById(string id) => id switch
     {
         GtaSixId => GtaSix(),
+        GtaFiveId => GtaFive(),
         GenericId => Generic(),
         _ => null,
     };
@@ -31,6 +33,7 @@ public static class DefaultProfiles
         var onFoot = new MappingLayer
         {
             Name = "On Foot",
+            SelectKey = "1",
             Mouse = GtaMouse(),
             Movement = new MovementSettings { SlowModifier = "LeftAlt", SlowMagnitude = 0.45f },
             Bindings =
@@ -57,14 +60,10 @@ public static class DefaultProfiles
                 B("Backquote", ControllerAction.Share),      // create (screenshot)
                 B("Home", ControllerAction.Ps),
                 B("Up", ControllerAction.DPadUp),            // phone
-                B("1", ControllerAction.DPadUp),
                 B("Right", ControllerAction.DPadRight),      // hold: partner menu / detonate
-                B("2", ControllerAction.DPadRight),
                 B("Down", ControllerAction.DPadDown),        // objective
-                B("3", ControllerAction.DPadDown),
                 B("Left", ControllerAction.DPadLeft),        // switch shoulder
                 B("X", ControllerAction.DPadLeft),
-                B("4", ControllerAction.DPadLeft),
             ],
         };
 
@@ -83,14 +82,14 @@ public static class DefaultProfiles
         var sniper = new MappingLayer
         {
             Name = "Sniper Aiming",
-            ToggleKey = "Z",
+            SelectKey = "3",
             Mouse = GtaMouse(multiplier: 0.35f, exponent: 1.4f),
         };
 
         var driving = new MappingLayer
         {
             Name = "Driving",
-            ToggleKey = "F6",
+            SelectKey = "2",
             Mouse = GtaMouse(fullDeflection: 3f),
             Movement = new MovementSettings { SlowModifier = "LeftAlt", SlowMagnitude = 0.4f, RampMs = 140f },
             Bindings =
@@ -115,7 +114,7 @@ public static class DefaultProfiles
         var miniGames = new MappingLayer
         {
             Name = "Mini-Games",
-            ToggleKey = "F7",
+            SelectKey = "4",
             Mouse = GtaMouse(fullDeflection: 3f),
             Bindings =
             [
@@ -129,7 +128,7 @@ public static class DefaultProfiles
         var menu = new MappingLayer
         {
             Name = "Menu Navigation",
-            ToggleKey = "F5",
+            SelectKey = "5",
             Mouse = new MouseSettings { Target = MouseTarget.LeftStick, FullDeflectionSpeed = 6f, AntiDeadzone = 0.1f },
             Bindings =
             [
@@ -167,10 +166,116 @@ public static class DefaultProfiles
         {
             Id = GtaSixId,
             Name = "GTA VI",
+            DefaultsRevision = 3,
             Layers = [onFoot, aiming, sniper, driving, miniGames, menu, fine],
         };
     }
 
+    /// <summary>
+    /// GTA V (PS4/PS5 controls as commonly documented; verify in game) on the same PC-style keys as
+    /// GTA VI where the action is the same: Shift sprint, Space jump, E enter vehicle, R reload,
+    /// Q cover, Tab weapon wheel, C stealth, CapsLock special ability.
+    /// </summary>
+    public static Profile GtaFive()
+    {
+        var onFoot = new MappingLayer
+        {
+            Name = "On Foot",
+            SelectKey = "1",
+            Mouse = GtaMouse(),
+            Movement = new MovementSettings { SlowModifier = "LeftAlt", SlowMagnitude = 0.45f },
+            Bindings =
+            [
+                .. WasdTo(ControllerAction.LeftStickUp),
+                B("LeftShift", ControllerAction.Cross),      // sprint (tap)
+                B("Space", ControllerAction.Square),         // jump
+                B("E", ControllerAction.Triangle),           // enter vehicle
+                B("R", ControllerAction.Circle),             // reload / light melee
+                B("Q", ControllerAction.R1),                 // cover
+                B("Tab", ControllerAction.L1),               // weapon wheel
+                B("C", ControllerAction.L3),                 // stealth
+                B("V", ControllerAction.R3),                 // look behind
+                B("MouseMiddle", ControllerAction.R3),
+                B("CapsLock", ControllerAction.L3),          // special ability = L3 + R3
+                B("CapsLock", ControllerAction.R3),
+                B("MouseRight", ControllerAction.L2),
+                B("MouseLeft", ControllerAction.R2),
+                B("MouseLeft", ControllerAction.R2, 0.5f, "Alt"),
+                B("MouseLeft", ControllerAction.R2, 0.25f, "Ctrl"),
+                B("MouseLeft", ControllerAction.R2, 0.75f, "Alt", "Ctrl"),
+                B("M", ControllerAction.TouchpadClick),
+                B("Escape", ControllerAction.Options),
+                B("Backquote", ControllerAction.Share),
+                B("Home", ControllerAction.Ps),
+                B("Up", ControllerAction.DPadUp),            // phone
+                B("Down", ControllerAction.DPadDown),        // character switch (hold)
+                B("Left", ControllerAction.DPadLeft),
+                B("Right", ControllerAction.DPadRight),
+                B("WheelUp", ControllerAction.DPadRight),
+                B("WheelDown", ControllerAction.DPadLeft),
+            ],
+        };
+
+        var aiming = new MappingLayer
+        {
+            Name = "Aiming",
+            HoldKey = "MouseRight",
+            Mouse = GtaMouse(multiplier: 0.6f),
+        };
+
+        var driving = new MappingLayer
+        {
+            Name = "Driving",
+            SelectKey = "2",
+            Mouse = GtaMouse(fullDeflection: 3f),
+            Movement = new MovementSettings { SlowModifier = "LeftAlt", SlowMagnitude = 0.4f, RampMs = 140f },
+            Bindings =
+            [
+                Progressive("W", ControllerAction.R2, 300f),
+                B("W", ControllerAction.R2, 0.5f, "Alt"),
+                Progressive("S", ControllerAction.L2, 250f),
+                B("A", ControllerAction.LeftStickLeft),
+                B("D", ControllerAction.LeftStickRight),
+                B("Space", ControllerAction.R1),              // handbrake
+                B("E", ControllerAction.Triangle),            // exit vehicle
+                B("LeftShift", ControllerAction.L3),          // horn
+                B("H", ControllerAction.Circle),              // headlights (tap)
+                B("MouseLeft", ControllerAction.R2),
+                B("MouseRight", ControllerAction.L1),         // drive-by aim
+                B("C", ControllerAction.R3),                  // look behind
+                B("Q", ControllerAction.DPadLeft),            // radio
+            ],
+        };
+
+        var menu = new MappingLayer
+        {
+            Name = "Menu Navigation",
+            SelectKey = "5",
+            Mouse = new MouseSettings { Target = MouseTarget.LeftStick, FullDeflectionSpeed = 6f, AntiDeadzone = 0.1f },
+            Bindings =
+            [
+                B("W", ControllerAction.DPadUp),
+                B("S", ControllerAction.DPadDown),
+                B("A", ControllerAction.DPadLeft),
+                B("D", ControllerAction.DPadRight),
+                B("Enter", ControllerAction.Cross),
+                B("MouseLeft", ControllerAction.Cross),
+                B("Backspace", ControllerAction.Circle),
+                B("MouseRight", ControllerAction.Circle),
+                B("Q", ControllerAction.L1),
+                B("E", ControllerAction.R1),
+            ],
+        };
+
+        var fine = Generic().Layers[^1];
+        return new Profile
+        {
+            Id = GtaFiveId,
+            Name = "GTA V",
+            DefaultsRevision = 1,
+            Layers = [onFoot, aiming, driving, menu, fine],
+        };
+    }
     /// <summary>Mouse settings tuned by the owner in the first PS5 test (full deflection ~2.2 in/s, anti-deadzone ~0.19).</summary>
     private static MouseSettings GtaMouse(float multiplier = 1f, float exponent = 1.25f, float fullDeflection = 2.2f) => new()
     {
@@ -186,12 +291,14 @@ public static class DefaultProfiles
         return new Profile
         {
             Id = GenericId,
-            Name = "Generic third-person",
+            Name = "Generic",
+            DefaultsRevision = 2,
             Layers =
             [
                 new MappingLayer
                 {
                     Name = "Base",
+                    SelectKey = "1",
                     Mouse = new MouseSettings(),
                     Movement = new MovementSettings(),
                     Bindings =

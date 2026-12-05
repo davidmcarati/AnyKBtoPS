@@ -59,6 +59,15 @@ public static class KeyLabelBuilder
             labels[action] = string.Join(" / ", keys.Take(2));
         }
 
+        // Stick clicks and stick movement look alike on a picture: say which is which.
+        foreach (var click in new[] { ControllerAction.L3, ControllerAction.R3 })
+        {
+            if (labels.TryGetValue(click, out var text))
+            {
+                labels[click] = "click: " + text;
+            }
+        }
+
         labels[ControllerAction.LeftStickUp] = StickLabel(byAction, ControllerAction.LeftStickUp, MouseTargetFor(profile, layerIndex) == MouseTarget.LeftStick);
         labels[ControllerAction.RightStickUp] = StickLabel(byAction, ControllerAction.RightStickUp, MouseTargetFor(profile, layerIndex) == MouseTarget.RightStick);
         return labels;
@@ -87,10 +96,10 @@ public static class KeyLabelBuilder
         var keys = u == "W" && l == "A" && d == "S" && r == "D" ? "WASD" : string.Concat(u, l, d, r);
         if (mouse)
         {
-            return keys.Length > 0 ? keys + " + Mouse" : "Mouse";
+            return "move: " + (keys.Length > 0 ? keys + " + Mouse" : "Mouse");
         }
 
-        return keys;
+        return keys.Length > 0 ? "move: " + keys : string.Empty;
     }
 
     private static string Normalize(string? key) => KeyNames.TryParse(key, out var k) ? KeyNames.GetName(k) : key ?? string.Empty;

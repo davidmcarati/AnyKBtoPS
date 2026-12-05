@@ -21,7 +21,17 @@ public sealed class AppState : IDisposable
         var loaded = Store.LoadAll();
         foreach (var builtIn in DefaultProfiles.All())
         {
-            if (loaded.All(p => p.Id != builtIn.Id))
+            var saved = loaded.FirstOrDefault(p => p.Id == builtIn.Id);
+            if (saved is not null && saved.DefaultsRevision < builtIn.DefaultsRevision)
+            {
+                // Newer built-in defaults: keep the old file as a backup, load the new layout.
+                Store.Backup(saved);
+                loaded.Remove(saved);
+                saved = null;
+                UpgradedProfiles.Add(builtIn.Name);
+            }
+
+            if (saved is null)
             {
                 Store.Save(builtIn);
                 loaded.Add(builtIn);
@@ -49,6 +59,9 @@ public sealed class AppState : IDisposable
     public event EventHandler? ValidationChanged;
 
     public ProfileStore Store { get; }
+
+    /// <summary>Built-in profiles replaced by newer defaults at start-up (old files were backed up).</summary>
+    public List<string> UpgradedProfiles { get; } = [];
 
     public AppSettings Settings { get; }
 
@@ -105,6 +118,24 @@ public sealed class AppState : IDisposable
     }
 
     public void SaveSettings() => Store.SaveSettings(Settings);
+
+    /// <summary>
+    /// Assigns <paramref name="key"/> to <paramref name="action"/> in <paramref name="layer"/>: a plain
+    /// binding (no modifiers, fixed mode) for that action is re-keyed, otherwise one is added.
+    /// </summary>
+    public static void SetKey(MappingLayer layer, ControllerAction action, string key)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        var existing = layer.Bindings.FirstOrDefault(b => b.Action == action && b.Modifiers.Count == 0 && b.Mode == AnalogMode.Fixed);
+        if (existing is not null)
+        {
+            existing.Input = key;
+        }
+        else
+        {
+            layer.Bindings.Add(new Binding { Input = key, Action = action });
+        }
+    }
 
     /// <summary>Replaces the working profile with its built-in defaults (or the generic layout for custom profiles), keeping id and name.</summary>
     public void ResetProfileToDefaults()

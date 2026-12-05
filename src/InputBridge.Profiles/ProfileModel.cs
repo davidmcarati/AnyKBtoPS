@@ -15,6 +15,12 @@ public sealed class Profile
 
     public string Name { get; set; } = "New profile";
 
+    /// <summary>
+    /// Version of a built-in profile's defaults. When a newer build ships changed defaults, a saved
+    /// copy with a lower revision is backed up and replaced (custom profiles keep 0 and are never touched).
+    /// </summary>
+    public int DefaultsRevision { get; set; }
+
     public VirtualControllerType ControllerType { get; set; } = VirtualControllerType.DualShock4;
 
     /// <summary>Controller report rate: 125, 200, 250 or 500 Hz.</summary>
@@ -172,6 +178,12 @@ public sealed class MappingLayer
 
     /// <summary>Each press toggles the layer.</summary>
     public string? ToggleKey { get; set; }
+
+    /// <summary>
+    /// Pressing this key makes this the selected mode (e.g. 1 = on foot, 2 = driving). Selecting the
+    /// base layer returns to "base only". Hold layers (e.g. aiming) still apply on top.
+    /// </summary>
+    public string? SelectKey { get; set; }
 
     /// <summary>The layer toggled by the "fine analog control" hotkey.</summary>
     public bool IsFineControl { get; set; }
