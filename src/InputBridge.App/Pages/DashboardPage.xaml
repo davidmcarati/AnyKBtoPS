@@ -1,0 +1,79 @@
+<UserControl x:Class="InputBridge.App.Pages.DashboardPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:InputBridge.App.Controls">
+  <StackPanel Margin="0,4,12,16">
+    <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}" />
+    <TextBlock Style="{StaticResource PageSubtitle}"
+               Text="Keyboard and mouse drive a separate virtual controller. Your DualSense stays connected to Chiaki-ng directly; just pick it up and play, no switching needed." />
+
+    <UniformGrid Columns="4">
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="VIRTUAL CONTROLLER" Style="{StaticResource CardTitle}" />
+          <TextBlock x:Name="VirtualText" Style="{StaticResource CardValue}" />
+          <TextBlock x:Name="DriverText" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="PHYSICAL DUALSENSE" Style="{StaticResource CardTitle}" />
+          <TextBlock x:Name="PhysicalText" Style="{StaticResource CardValue}" />
+          <TextBlock x:Name="PhysicalDetail" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="PROFILE / LAYERS" Style="{StaticResource CardTitle}" />
+          <TextBlock x:Name="ProfileText" Style="{StaticResource CardValue}" />
+          <TextBlock x:Name="LayerText" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="PERFORMANCE" Style="{StaticResource CardTitle}" />
+          <TextBlock x:Name="RateText" Style="{StaticResource CardValue}" />
+          <TextBlock x:Name="LatencyText" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </UniformGrid>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="3*" />
+        <ColumnDefinition Width="2*" />
+      </Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="VIRTUAL CONTROLLER OUTPUT (LIVE)" Style="{StaticResource CardTitle}" />
+          <c:ControllerVisual x:Name="Pad" Height="330" />
+        </StackPanel>
+      </Border>
+      <StackPanel Grid.Column="1">
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="QUICK ACTIONS" Style="{StaticResource CardTitle}" />
+            <DockPanel Margin="0,4,0,8">
+              <TextBlock Text="Profile" Style="{StaticResource Label}" Width="70" />
+              <ComboBox x:Name="ProfileBox" DisplayMemberPath="Name" SelectionChanged="OnProfileChanged" />
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+              <TextBlock Text="Layer" Style="{StaticResource Label}" Width="70" />
+              <ComboBox x:Name="LayerBox" SelectionChanged="OnLayerChanged" />
+            </DockPanel>
+            <WrapPanel>
+              <ToggleButton x:Name="FineButton" Content="Fine analog control" Margin="0,0,8,8" Padding="12,6" Click="OnFine" />
+              <ToggleButton x:Name="VirtualButton" Content="Virtual pad plugged in" Margin="0,0,8,8" Padding="12,6" Click="OnVirtual" IsChecked="True" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="HOW TO PLAY" Style="{StaticResource CardTitle}" />
+            <TextBlock x:Name="HelpText" TextWrapping="Wrap" LineHeight="22" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

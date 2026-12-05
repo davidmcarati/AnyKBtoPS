@@ -1,0 +1,150 @@
+<UserControl x:Class="InputBridge.App.Pages.ProfilesPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i="clr-namespace:InputBridge.App.Infrastructure">
+  <UserControl.Resources>
+    <i:StringListConverter x:Key="Strings" />
+    <Style x:Key="Row" TargetType="DockPanel">
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+  </UserControl.Resources>
+  <StackPanel Margin="0,4,12,16">
+    <TextBlock Text="Layers &amp; profiles" Style="{StaticResource PageTitle}" />
+    <TextBlock Style="{StaticResource PageSubtitle}"
+               Text="Profiles are plain JSON files (no scripts, no network). Changes apply automatically within half a second and are saved atomically. Invalid changes are never applied: the banner at the bottom tells you what to fix." />
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <StackPanel>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="PROFILES" Style="{StaticResource CardTitle}" />
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Active" Style="{StaticResource Label}" Width="110" />
+              <ComboBox x:Name="ProfileBox" DisplayMemberPath="Name" SelectionChanged="OnProfileSelected" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Name" Style="{StaticResource Label}" Width="110" />
+              <TextBox x:Name="NameBox" LostFocus="OnNameChanged" />
+            </DockPanel>
+            <WrapPanel>
+              <Button Content="New" Click="OnNew" Padding="12,5" Margin="0,0,8,8" />
+              <Button Content="Duplicate" Click="OnDuplicate" Padding="12,5" Margin="0,0,8,8" />
+              <Button Content="Delete" Click="OnDelete" Padding="12,5" Margin="0,0,8,8" />
+              <Button Content="Import…" Click="OnImport" Padding="12,5" Margin="0,0,8,8" />
+              <Button Content="Export…" Click="OnExport" Padding="12,5" Margin="0,0,8,8" />
+              <Button Content="Reset to defaults" Click="OnReset" Padding="12,5" Margin="0,0,8,8" />
+            </WrapPanel>
+            <TextBlock x:Name="StorageText" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" />
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="LAYERS (bottom = base, later = higher priority)" Style="{StaticResource CardTitle}" />
+            <DataGrid x:Name="LayerGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column"
+                      SelectionMode="Single" RowHeight="34" MaxHeight="360">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Hold key" Binding="{Binding HoldKey}" Width="100" />
+                <DataGridTextColumn Header="Toggle key" Binding="{Binding ToggleKey}" Width="100" />
+                <DataGridCheckBoxColumn Header="Fine ctrl" Binding="{Binding IsFineControl}" Width="70" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <WrapPanel Margin="0,8,0,0">
+              <Button Content="+ Add layer" Click="OnAddLayer" Padding="12,5" Margin="0,0,8,0" />
+              <Button Content="Remove" Click="OnRemoveLayer" Padding="12,5" Margin="0,0,8,0" />
+              <Button Content="Move up" Click="OnLayerUp" Padding="12,5" Margin="0,0,8,0" />
+              <Button Content="Move down" Click="OnLayerDown" Padding="12,5" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Grid.Column="1">
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="CAPTURE &amp; CONTROLLER" Style="{StaticResource CardTitle}" />
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Capture mode" Style="{StaticResource Label}" Width="150" />
+              <ComboBox x:Name="CaptureModeBox" SelectionChanged="OnSettingsChanged" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Target processes" Style="{StaticResource Label}" Width="150" />
+              <TextBox x:Name="TargetsBox" LostFocus="OnSettingsChanged" ToolTip="Comma-separated, without .exe" />
+            </DockPanel>
+            <CheckBox x:Name="SuppressBox" Content="Hide captured keys/buttons from other apps while capturing" Margin="150,0,0,6" Click="OnSettingsChanged" />
+            <CheckBox x:Name="LockCursorBox" Content="Keep the cursor inside the game window while capturing" Margin="150,0,0,10" Click="OnSettingsChanged" />
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Virtual controller" Style="{StaticResource Label}" Width="150" />
+              <ComboBox x:Name="ControllerTypeBox" SelectionChanged="OnSettingsChanged" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Update rate (Hz)" Style="{StaticResource Label}" Width="150" />
+              <ComboBox x:Name="RateBox" SelectionChanged="OnSettingsChanged" />
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="HOTKEYS" Style="{StaticResource CardTitle}" />
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Toggle capture" Style="{StaticResource Label}" Width="150" />
+              <TextBox x:Name="HkCapture" LostFocus="OnSettingsChanged" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Next layer" Style="{StaticResource Label}" Width="150" />
+              <TextBox x:Name="HkLayer" LostFocus="OnSettingsChanged" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Fine analog control" Style="{StaticResource Label}" Width="150" />
+              <TextBox x:Name="HkFine" LostFocus="OnSettingsChanged" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Emergency release" Style="{StaticResource Label}" Width="150" />
+              <TextBox x:Name="HkEmergency" LostFocus="OnSettingsChanged" />
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="DUALSENSE COEXISTENCE" Style="{StaticResource CardTitle}" />
+            <CheckBox x:Name="MonitorBox" Content="Watch the physical DualSense (read-only) and give it priority" Margin="0,0,0,8" Click="OnSettingsChanged" />
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Stick threshold" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=StickThr, StringFormat=0.00}" Width="40" DockPanel.Dock="Right" />
+              <Slider x:Name="StickThr" Minimum="0.05" Maximum="0.9" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Trigger threshold" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=TrigThr, StringFormat=0.00}" Width="40" DockPanel.Dock="Right" />
+              <Slider x:Name="TrigThr" Minimum="0.02" Maximum="0.9" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Hand-back delay (ms)" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=HoldMs, StringFormat=0}" Width="40" DockPanel.Dock="Right" />
+              <Slider x:Name="HoldMs" Minimum="0" Maximum="3000" ValueChanged="OnSlider" />
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="APPLICATION" Style="{StaticResource CardTitle}" />
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Close button" Style="{StaticResource Label}" Width="150" />
+              <ComboBox x:Name="CloseBox" SelectionChanged="OnAppSettingsChanged" />
+            </DockPanel>
+            <CheckBox x:Name="MinimizeTrayBox" Content="Minimize to the system tray" Margin="150,0,0,8" Click="OnAppSettingsChanged" />
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="UI refresh (Hz)" Style="{StaticResource Label}" Width="150" />
+              <ComboBox x:Name="UiRateBox" SelectionChanged="OnAppSettingsChanged" />
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

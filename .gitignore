@@ -22,3 +22,6 @@ Desktop.ini
 ## Local runtime data (never commit; may contain machine-specific info)
 *.log
 local-config/
+
+## Portable runtime data created next to the executable
+data/

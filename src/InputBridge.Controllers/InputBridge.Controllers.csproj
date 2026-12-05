@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runtime: update loop, arbitration with the physical controller, telemetry. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>InputBridge.Controllers</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InputBridge.Core\InputBridge.Core.csproj" />
+    <ProjectReference Include="..\InputBridge.Mapping\InputBridge.Mapping.csproj" />
+    <ProjectReference Include="..\InputBridge.Profiles\InputBridge.Profiles.csproj" />
+    <ProjectReference Include="..\InputBridge.Input\InputBridge.Input.csproj" />
+    <ProjectReference Include="..\InputBridge.Coexistence\InputBridge.Coexistence.csproj" />
+  </ItemGroup>
+</Project>

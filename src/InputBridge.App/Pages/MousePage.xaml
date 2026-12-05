@@ -1,0 +1,139 @@
+<UserControl x:Class="InputBridge.App.Pages.MousePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:InputBridge.App.Controls">
+  <UserControl.Resources>
+    <Style x:Key="Row" TargetType="DockPanel">
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="IsSnapToTickEnabled" Value="False" />
+    </Style>
+  </UserControl.Resources>
+  <StackPanel Margin="0,4,12,16">
+    <TextBlock Text="Mouse aiming" Style="{StaticResource PageTitle}" />
+    <TextBlock Style="{StaticResource PageSubtitle}"
+               Text="Raw mouse speed (inches per second, independent of polling rate) is turned into stick deflection. The console limits how fast the camera can turn: when you move faster than full deflection, the SATURATED badge lights up. Each context (layer) can have its own settings, e.g. a lower multiplier while aiming." />
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <DockPanel Style="{StaticResource Row}">
+            <TextBlock Text="Context (layer)" Style="{StaticResource Label}" Width="150" />
+            <ComboBox x:Name="ContextBox" SelectionChanged="OnContextChanged" />
+          </DockPanel>
+          <TextBlock x:Name="InheritText" Foreground="{StaticResource Warn}" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <Button x:Name="OverrideButton" Content="Give this layer its own mouse settings" Click="OnOverride" HorizontalAlignment="Left" Padding="12,5" Margin="0,0,0,8" />
+          <StackPanel x:Name="Editor">
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Mouse moves" Style="{StaticResource Label}" Width="150" />
+              <ComboBox x:Name="TargetBox" SelectionChanged="OnEdited" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Mouse DPI" Style="{StaticResource Label}" Width="150" />
+              <TextBox x:Name="DpiBox" Width="90" HorizontalAlignment="Left" LostFocus="OnEdited" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Full stick at (in/s)" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=FullSlider, StringFormat=0.0}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="FullSlider" Minimum="0.5" Maximum="20" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Sensitivity X" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=SensX, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="SensX" Minimum="0.1" Maximum="5" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Sensitivity Y" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=SensY, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="SensY" Minimum="0.1" Maximum="5" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Context multiplier (ADS)" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=MultSlider, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="MultSlider" Minimum="0.05" Maximum="3" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Anti-deadzone" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=AdzSlider, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="AdzSlider" Minimum="0" Maximum="0.6" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Max deflection" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=MaxSlider, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="MaxSlider" Minimum="0.2" Maximum="1" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Averaging window (ms)" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=WindowSlider, StringFormat=0}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="WindowSlider" Minimum="0" Maximum="40" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Smoothing" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=SmoothSlider, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="SmoothSlider" Minimum="0" Maximum="0.95" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Jitter filter (in/s)" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=JitterSlider, StringFormat=0.000}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="JitterSlider" Minimum="0" Maximum="0.5" ValueChanged="OnSlider" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Acceleration" Style="{StaticResource Label}" Width="150" />
+              <TextBlock Text="{Binding Value, ElementName=AccelSlider, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="AccelSlider" Minimum="0" Maximum="2" ValueChanged="OnSlider" />
+            </DockPanel>
+            <WrapPanel Margin="150,4,0,0">
+              <CheckBox x:Name="InvertX" Content="Invert X" Margin="0,0,16,0" Click="OnEdited" />
+              <CheckBox x:Name="InvertY" Content="Invert Y" Click="OnEdited" />
+            </WrapPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Grid.Column="1">
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,8">
+              <TextBlock Text="RESPONSE CURVE" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+              <ComboBox x:Name="CurveKindBox" Width="140" HorizontalAlignment="Right" SelectionChanged="OnCurveKind" />
+            </DockPanel>
+            <DockPanel x:Name="ExponentRow" Margin="0,0,0,6">
+              <TextBlock x:Name="ExponentLabel" Text="Exponent" Style="{StaticResource Label}" Width="90" />
+              <TextBlock Text="{Binding Value, ElementName=ExponentSlider, StringFormat=0.00}" Width="44" DockPanel.Dock="Right" />
+              <Slider x:Name="ExponentSlider" Minimum="0.3" Maximum="4" ValueChanged="OnSlider" />
+            </DockPanel>
+            <c:CurveVisual x:Name="Curve" Height="270" SpecEdited="OnCurveDragged" />
+            <TextBlock x:Name="CurveHint" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="LIVE RAW INPUT" Style="{StaticResource CardTitle}" />
+            <TextBlock x:Name="LiveText" FontFamily="Consolas" LineHeight="20" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="DPI CALIBRATION" Style="{StaticResource CardTitle}" />
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,0,0,8"
+                       Text="Press Start, move the mouse exactly this distance to the right along a ruler, press Stop. The measured DPI can then be applied." />
+            <WrapPanel>
+              <TextBox x:Name="InchesBox" Text="4" Width="50" Margin="0,0,6,0" />
+              <TextBlock Text="inches" Style="{StaticResource Label}" />
+              <Button x:Name="CalibrateButton" Content="Start" Click="OnCalibrate" Padding="14,5" Margin="0,0,8,0" />
+              <Button x:Name="ApplyDpiButton" Content="Apply DPI" Click="OnApplyDpi" Padding="14,5" IsEnabled="False" />
+            </WrapPanel>
+            <TextBlock x:Name="CalibrationText" Margin="0,8,0,0" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

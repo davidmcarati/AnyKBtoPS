@@ -15,5 +15,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\InputBridge.Core\InputBridge.Core.csproj" />
     <ProjectReference Include="..\..\src\InputBridge.Coexistence\InputBridge.Coexistence.csproj" />
+    <ProjectReference Include="..\..\src\InputBridge.Analog\InputBridge.Analog.csproj" />
+    <ProjectReference Include="..\..\src\InputBridge.Profiles\InputBridge.Profiles.csproj" />
+    <ProjectReference Include="..\..\src\InputBridge.Mapping\InputBridge.Mapping.csproj" />
   </ItemGroup>
 </Project>

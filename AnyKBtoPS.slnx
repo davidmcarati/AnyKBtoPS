@@ -1,9 +1,15 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/InputBridge.Analog/InputBridge.Analog.csproj" />
+    <Project Path="src/InputBridge.App/InputBridge.App.csproj" />
     <Project Path="src/InputBridge.Backend.ViGEm/InputBridge.Backend.ViGEm.csproj" />
     <Project Path="src/InputBridge.Coexistence/InputBridge.Coexistence.csproj" />
+    <Project Path="src/InputBridge.Controllers/InputBridge.Controllers.csproj" />
     <Project Path="src/InputBridge.Core/InputBridge.Core.csproj" />
+    <Project Path="src/InputBridge.Input/InputBridge.Input.csproj" />
+    <Project Path="src/InputBridge.Mapping/InputBridge.Mapping.csproj" />
     <Project Path="src/InputBridge.PoC/InputBridge.PoC.csproj" />
+    <Project Path="src/InputBridge.Profiles/InputBridge.Profiles.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/InputBridge.UnitTests/InputBridge.UnitTests.csproj" />

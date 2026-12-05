@@ -1,0 +1,50 @@
+<UserControl x:Class="InputBridge.App.Pages.TriggersPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="clr-namespace:InputBridge.App.Pages">
+  <StackPanel Margin="0,4,12,16">
+    <TextBlock Text="Analog triggers" Style="{StaticResource PageTitle}" />
+    <TextBlock Style="{StaticResource PageSubtitle}"
+               Text="L2 and R2 accept any pressure from 0 to 100%. Modes: Fixed (held = value; modifier variants such as Alt+Mouse = 50%), Progressive (rises while held), Incremental (each press or wheel notch adds Step), Toggle (cycles values), Reset (clears incremental/toggle values). Adaptive trigger resistance cannot come from a keyboard: pick up the DualSense for that, it stays fully native." />
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="260" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="LIVE PRESSURE" Style="{StaticResource CardTitle}" />
+          <Grid Height="260" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <StackPanel HorizontalAlignment="Center">
+              <Border Width="56" Height="220" CornerRadius="10" Background="#23283A" ClipToBounds="True">
+                <Border x:Name="L2Fill" VerticalAlignment="Bottom" CornerRadius="10" Background="{StaticResource Accent}" Height="0" />
+              </Border>
+              <TextBlock x:Name="L2Text" HorizontalAlignment="Center" Margin="0,8,0,0" FontWeight="SemiBold" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+              <Border Width="56" Height="220" CornerRadius="10" Background="#23283A" ClipToBounds="True">
+                <Border x:Name="R2Fill" VerticalAlignment="Bottom" CornerRadius="10" Background="{StaticResource Accent}" Height="0" />
+              </Border>
+              <TextBlock x:Name="R2Text" HorizontalAlignment="Center" Margin="0,8,0,0" FontWeight="SemiBold" />
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="FineText" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{StaticResource Muted}" />
+          <ToggleButton x:Name="FineButton" Content="Fine analog control" Margin="0,8,0,0" Padding="12,6" Click="OnFine" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Style="{StaticResource Card}">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,8">
+            <TextBlock Text="Layer" Style="{StaticResource Label}" />
+            <ComboBox x:Name="LayerBox" Width="240" HorizontalAlignment="Left" SelectionChanged="OnLayerSelected" />
+          </DockPanel>
+          <p:BindingsGrid x:Name="Bindings" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>

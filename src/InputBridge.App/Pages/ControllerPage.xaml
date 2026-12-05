@@ -1,0 +1,42 @@
+<UserControl x:Class="InputBridge.App.Pages.ControllerPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:InputBridge.App.Controls"
+             xmlns:p="clr-namespace:InputBridge.App.Pages">
+  <StackPanel Margin="0,4,12,16">
+    <TextBlock Text="Controller &amp; bindings" Style="{StaticResource PageTitle}" />
+    <TextBlock Style="{StaticResource PageSubtitle}"
+               Text="Click any button on the controller to add a binding for it, then press the key or mouse button you want. Bindings in higher layers override the same input in lower layers. When several bindings share an input, the one whose modifiers are all held and that has the most modifiers wins." />
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="3*" />
+        <ColumnDefinition Width="2*" />
+      </Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,8">
+            <TextBlock Text="Layer" Style="{StaticResource Label}" />
+            <ComboBox x:Name="LayerBox" Width="240" HorizontalAlignment="Left" SelectionChanged="OnLayerSelected" />
+            <TextBlock x:Name="LayerInfo" Style="{StaticResource Label}" Margin="12,0,0,0" />
+          </DockPanel>
+          <c:ControllerVisual x:Name="Pad" Height="320" ActionClicked="OnPadClicked" Cursor="Hand" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="WARNINGS" Style="{StaticResource CardTitle}" />
+          <ItemsControl x:Name="WarningList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{StaticResource Muted}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <Border Style="{StaticResource Card}">
+      <p:BindingsGrid x:Name="Bindings" />
+    </Border>
+  </StackPanel>
+</UserControl>

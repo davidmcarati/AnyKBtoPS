@@ -163,6 +163,12 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
+      "inputbridge.analog": {
+        "type": "Project",
+        "dependencies": {
+          "InputBridge.Core": "[1.0.0, )"
+        }
+      },
       "inputbridge.coexistence": {
         "type": "Project",
         "dependencies": {
@@ -171,6 +177,21 @@
       },
       "inputbridge.core": {
         "type": "Project"
+      },
+      "inputbridge.mapping": {
+        "type": "Project",
+        "dependencies": {
+          "InputBridge.Analog": "[1.0.0, )",
+          "InputBridge.Core": "[1.0.0, )",
+          "InputBridge.Profiles": "[1.0.0, )"
+        }
+      },
+      "inputbridge.profiles": {
+        "type": "Project",
+        "dependencies": {
+          "InputBridge.Analog": "[1.0.0, )",
+          "InputBridge.Core": "[1.0.0, )"
+        }
       }
     }
   }

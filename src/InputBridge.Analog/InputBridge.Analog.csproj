@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure analog math: response curves, mouse-to-stick, digital-to-analog ramps. No OS APIs. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>InputBridge.Analog</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InputBridge.Core\InputBridge.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,35 +1,52 @@
 # Architecture
 
-Status: **Phase 0 (proof of concept)**. This document describes what exists now and where the planned modules will go. It ends with the architectural decision log.
+Status: **functional application** (phases 1–3 implemented; hardware/gameplay verification pending). This document describes the modules, the runtime data flow and the architectural decision log.
 
 ## Module map
 
 ```text
-                    ┌──────────────────────────────┐
-                    │ InputBridge.Core  (net10.0)  │  no Windows, no WPF, no backend
-                    │  Controllers/  ControllerState, StickPosition, AxisQuantizer, …
-                    │  Backends/     IVirtualControllerBackend, IVirtualController,
-                    │                VirtualControllerSession (neutral guarantees)
-                    └──────────────▲───────────────┘
-              ┌────────────────────┼─────────────────────┐
-┌─────────────┴──────────┐ ┌───────┴──────────────┐ ┌────┴─────────────────────────┐
-│ Backend.ViGEm          │ │ Coexistence          │ │ (Phase 1+) Input, Mapping,   │
-│ (net10.0-windows)      │ │ (net10.0-windows)    │ │ Analog, Profiles, App (WPF)  │
-│ ViGEmBus DS4 / X360    │ │ read-only HID listing│ │                              │
-└─────────────▲──────────┘ └───────▲──────────────┘ └──────────────────────────────┘
-              └──────────┬─────────┘
-             ┌───────────┴───────────┐
-             │ InputBridge.PoC       │  console probe "AnyKBtoPS.Probe"
-             └───────────────────────┘
+                         InputBridge.Core (net10.0)  ── no Windows / WPF / backend
+                         ControllerState, AxisQuantizer, backend interfaces,
+                         InputFrame + InputStateBuffer, LatencyHistogram
+                                   ▲
+        ┌──────────────┬───────────┼──────────────┬───────────────────────┐
+  Analog (net10.0)  Profiles (net10.0)  Backend.ViGEm      Coexistence (windows)
+  curves, mouse→    model, JSON,        DS4 / X360         HID listing (access 0),
+  stick pipeline    validation, store                      DualSense parser + monitor
+        ▲              ▲                     ▲                       ▲
+        └──── Mapping (net10.0) ─────┐       │                       │
+              layers, modifiers,     │       │     Input (windows)   │
+              analog modes           │       │     Raw Input, hooks, │
+                                     ▼       │     hotkeys, focus    │
+                           Controllers (windows): BridgeEngine ◄─────┘
+                           250 Hz loop, arbitration, telemetry
+                                     ▲
+                           App (WPF)  ·  PoC (console probe)
 ```
 
-Dependency rules, checked in code review and enforced by project references:
+Dependency rules (enforced by project references):
 
-- `InputBridge.Core` references nothing. It has no Windows APIs, no WPF and no backend package.
-- Only `InputBridge.Backend.*` projects reference a virtual-controller driver library.
-- Only `InputBridge.Coexistence` touches physical-device APIs, and only in read-only mode.
-- Applications (the probe now, WPF later) compose these modules. Libraries never reference applications.
+- `Core`, `Analog`, `Profiles` and `Mapping` target plain `net10.0`: no Windows APIs, no WPF, no backend. They are fully unit-testable.
+- Only `Backend.*` references a virtual-controller library.
+- Only `Coexistence` touches physical controllers, read-only.
+- Only `Input` installs hooks or registers Raw Input.
+- `App` and `PoC` compose; libraries never reference applications.
 
+## Runtime data flow
+
+```text
+input thread (STA, message loop)          loop thread (250 Hz, high-res waitable timer)
+  WM_INPUT (raw mouse)  ──► InputStateBuffer ──► ReadInto(frame)   (deltas consumed once)
+  LL hooks (keys/buttons, only while armed) ┘        │
+  hotkeys, focus, lock/suspend                       ▼
+                                             MappingEngine.Evaluate(frame)
+DualSense monitor (async HID reads) ──► AnyActive ─► arbitration ──► Submit if changed
+                                                                       │
+UI thread (30 Hz) ◄── Snapshot() ◄──────────── telemetry ◄─────────────┘
+```
+
+- The hot path (`ReadInto` → `Evaluate` → `Submit`) allocates nothing per tick. Profiles are compiled to arrays when they are applied.
+- The UI never touches the loop: it polls `Snapshot()` at 15/30/60 Hz. Profile edits are validated, compiled on the UI thread and swapped in at the next tick.
 ## Data model
 
 - **`ControllerState`** is an immutable value type holding a full controller snapshot: buttons, D-pad, two `StickPosition`s and two triggers. Analog values are normalized `float`s: sticks in [-1, 1] with Y positive up, triggers in [0, 1]. Non-finite values are sanitized to neutral.
@@ -60,10 +77,7 @@ The probe also hooks `ProcessExit`, `UnhandledException` and `Ctrl+C`. A hard ki
 
 VID/PID is deliberately **not** used to decide virtual vs physical, because the virtual DS4 uses Sony's real VID/PID `054C:05C4`.
 
-## Planned modules (spec §4 and §15)
-
-| Module | Phase | Notes |
-|---|---|---|
+---|---|---|
 | `InputBridge.Input` | 1 | Raw Input keyboard/mouse; hooks only while capture is active |
 | `InputBridge.Mapping` | 1–2 | layers, modifiers, deterministic binding evaluation |
 | `InputBridge.Analog` | 1–2 | mouse-to-stick, digital-to-analog, curves |
@@ -107,3 +121,29 @@ Conditions:
 
 ### ADR-006: build hygiene
 *Accepted, 2026-12-05.* The build uses central package management with transitive pinning, NuGet lock files (locked mode in CI), NuGet audit at all severities, deterministic builds with path mapping, warnings as errors, and `latest-recommended` analyzers. These settings support spec §14.2 and §14.3.
+
+### ADR-007: Phases 1–3 implemented before the hardware gate was signed off
+*Accepted, 2026-12-05, at the project owner's request.* The owner asked for the complete application instead of stopping at Phase 0. The Phase 0 hardware test plan stays mandatory and the results go to COMPATIBILITY.md. Nothing is claimed as working with Chiaki-ng, the PS5 or the DualSense until it is recorded there.
+
+### ADR-008: keyboard via low-level hooks only while armed; mouse motion via Raw Input
+*Accepted, 2026-12-05.* Raw Input gives unaccelerated mouse deltas (spec §6). Keys and mouse buttons come from `WH_KEYBOARD_LL` / `WH_MOUSE_LL`, because the hooks are needed anyway to keep mapped input away from Chiaki-ng's own keyboard and mouse-touch controls (spec §11). The rules:
+- hooks are installed only while capture is armed and removed on disarm, emergency release, session lock and suspend
+- the callbacks only update a lock-free key table and decide pass/block
+- injected input is ignored
+- the Windows key is never blocked
+- a key-up is blocked only if its key-down was blocked, so other apps never see a stuck key
+- hotkeys are detected inside the hook while armed (otherwise `RegisterHotKey`), so they work even while other keys are suppressed
+
+### ADR-009: arbitration on top of Chiaki-ng's merge
+*Accepted, 2026-12-05.* Chiaki-ng ORs the buttons and takes max/largest-magnitude values (CONTROLLER-COEXISTENCE.md), so a neutral virtual pad never masks the DualSense. Arbitration handles only what the merge cannot:
+- held virtual keys, and persistent incremental or toggle trigger values, would mask lower physical values
+- so when the DualSense is used deliberately (threshold + hysteresis + any button), the virtual output goes neutral and persistent states are cleared
+- keyboard/mouse resume after the pad has been idle for `ReleaseHoldMs` *and* the next deliberate keyboard or mouse action
+
+The DualSense is read through a shared GENERIC_READ handle (each HID reader gets its own copy of every report; nothing is consumed), and the device is never written to.
+
+### ADR-010: one input may drive several outputs
+*Accepted, 2026-12-05.* Games use button chords (GTA V special ability = L3 + R3). Among the bindings of one input, the most specific *matching modifier set* wins, and every binding with exactly that set fires together. Duplicate bindings with the same action are reported by `ProfileAnalyzer`.
+
+### ADR-011: WPF Fluent theme, no UI packages
+*Accepted, 2026-12-05.* The UI uses WPF's built-in `ThemeMode="Dark"` (Fluent; the API is marked experimental, so WPF0001 is suppressed) and two custom-drawn controls (`ControllerVisual`, `CurveVisual`). No MVVM or UI toolkit packages are used. The tray icon uses WinForms' `NotifyIcon` from the shared framework.

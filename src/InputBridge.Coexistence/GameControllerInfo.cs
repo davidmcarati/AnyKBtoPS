@@ -32,6 +32,12 @@ public sealed record GameControllerInfo(
     ControllerOrigin Origin,
     string InstanceId)
 {
+    /// <summary>HID interface path (for opening read-only by the activity monitor).</summary>
+    public string DevicePath { get; init; } = string.Empty;
+
+    /// <summary>Input report length including the report id byte.</summary>
+    public int InputReportLength { get; init; }
+
     public bool IsVirtual => Origin == ControllerOrigin.ViGEmVirtual;
 
     public bool IsDualSense => KnownControllers.IsDualSense(VendorId, ProductId);

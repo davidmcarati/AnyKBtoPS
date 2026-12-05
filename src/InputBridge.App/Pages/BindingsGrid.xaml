@@ -1,0 +1,35 @@
+<UserControl x:Class="InputBridge.App.Pages.BindingsGrid"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i="clr-namespace:InputBridge.App.Infrastructure">
+  <UserControl.Resources>
+    <i:ModifierListConverter x:Key="Mods" />
+    <i:FloatListConverter x:Key="Floats" />
+  </UserControl.Resources>
+  <DockPanel>
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Button Content="+ Add binding" Click="OnAdd" Padding="12,5" Margin="0,0,8,0" />
+      <Button Content="Bind input…" Click="OnBind" Padding="12,5" Margin="0,0,8,0" ToolTip="Select a row, then press the key or mouse button to use" />
+      <Button Content="Remove" Click="OnRemove" Padding="12,5" Margin="0,0,8,0" />
+      <TextBlock x:Name="CountText" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0" />
+    </WrapPanel>
+    <DataGrid x:Name="Grid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+              HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Single"
+              MinHeight="200" MaxHeight="520" RowHeight="34">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Input" Binding="{Binding Input}" Width="110" />
+        <DataGridTextColumn Header="Modifiers" Binding="{Binding Modifiers, Converter={StaticResource Mods}}" Width="110" />
+        <DataGridComboBoxColumn x:Name="ActionColumn" Header="Action" SelectedItemBinding="{Binding Action}" Width="140" />
+        <DataGridComboBoxColumn x:Name="ModeColumn" Header="Mode" SelectedItemBinding="{Binding Mode}" Width="120" />
+        <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="64" />
+        <DataGridTextColumn Header="Rise ms" Binding="{Binding RiseMs}" Width="70" />
+        <DataGridTextColumn Header="Release ms" Binding="{Binding ReleaseMs}" Width="84" />
+        <DataGridTextColumn Header="Step" Binding="{Binding Step}" Width="60" />
+        <DataGridTextColumn Header="Min" Binding="{Binding Min}" Width="52" />
+        <DataGridTextColumn Header="Max" Binding="{Binding Max}" Width="52" />
+        <DataGridCheckBoxColumn Header="Persist" Binding="{Binding Persistent}" Width="64" />
+        <DataGridTextColumn Header="Toggle values" Binding="{Binding ToggleValues, Converter={StaticResource Floats}}" Width="*" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

@@ -92,7 +92,7 @@ public static class HidControllerEnumerator
             return null;
         }
 
-        if (!IsGameController(handle))
+        if (!IsGameController(handle, out var inputReportLength))
         {
             return null;
         }
@@ -110,11 +110,16 @@ public static class HidControllerEnumerator
             KnownControllers.Describe(attributes.VendorID, attributes.ProductID),
             ReadProductString(handle),
             ControllerOriginClassifier.Classify(ancestry),
-            ancestry.Count > 0 ? ancestry[0].DeviceId : string.Empty);
+            ancestry.Count > 0 ? ancestry[0].DeviceId : string.Empty)
+        {
+            DevicePath = path,
+            InputReportLength = inputReportLength,
+        };
     }
 
-    private static bool IsGameController(Microsoft.Win32.SafeHandles.SafeFileHandle handle)
+    private static bool IsGameController(Microsoft.Win32.SafeHandles.SafeFileHandle handle, out int inputReportLength)
     {
+        inputReportLength = 0;
         if (!HidD_GetPreparsedData(handle, out var preparsed))
         {
             return false;
@@ -122,9 +127,11 @@ public static class HidControllerEnumerator
 
         try
         {
-            return HidP_GetCaps(preparsed, out var caps) == HIDP_STATUS_SUCCESS
+            var ok = HidP_GetCaps(preparsed, out var caps) == HIDP_STATUS_SUCCESS
                 && caps.UsagePage == GenericDesktopPage
                 && caps.Usage is JoystickUsage or GamepadUsage;
+            inputReportLength = caps.InputReportByteLength;
+            return ok;
         }
         finally
         {

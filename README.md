@@ -2,38 +2,67 @@
 
 Play PlayStation Remote Play / cloud play with **keyboard and mouse**, while your **physical DualSense stays connected and fully native**. You can pick the pad up at any moment, use its adaptive triggers and haptics, put it down and go back to keyboard and mouse. You never switch modes or reconnect.
 
-AnyKBtoPS creates a **separate virtual game controller** on Windows. A remote play client such as the unmodified [Chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) sees two controllers side by side:
+![Dashboard](docs/screenshots/1-dashboard.png)
+
+AnyKBtoPS creates a **separate virtual game controller** on Windows. A remote play client such as the unmodified [Chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) sees both controllers and merges them:
 
 ```text
 Path A:  Keyboard + Mouse ─► AnyKBtoPS ─► virtual controller ─┐
-                                                              ├─► Chiaki-ng ─► PlayStation
+                                                              ├─► Chiaki-ng ─► PlayStation 5
 Path B:  Physical DualSense ──────────────────────────────────┘   (direct, untouched)
 ```
 
-The physical controller never passes through AnyKBtoPS. It is not hidden, wrapped, filtered or opened exclusively.
+The physical controller never passes through AnyKBtoPS. It is not hidden, wrapped, filtered or opened exclusively. AnyKBtoPS only *watches* it, read-only, so that it can step aside the moment you pick it up.
 
-The app is game-independent. Game-specific behaviour lives in profiles only. GTA VI is the first planned calibrated profile.
+The app is game-independent. Game-specific behaviour lives in JSON profiles. The first built-in profile is a provisional **GTA VI** layout (7 layers: on foot, aiming, sniper, driving, mini-games, menu, fine analog control).
 
-> **Status: Phase 0, technical proof of concept.**
-> There is no keyboard/mouse mapping yet. This phase answers one question first: can a virtual controller and a physical DualSense work together through unmodified Chiaki-ng with nothing lost on the DualSense? See [docs/PHASE0-TEST-PLAN.md](docs/PHASE0-TEST-PLAN.md).
+## Features
 
-## What is in Phase 0
+- **Mouse aiming** from Raw Input (no Windows pointer acceleration). Mouse speed in inches/s is converted to stick deflection and does not depend on the mouse polling rate. Includes an averaging window, response curves (linear, power, exponential, draggable custom curve), anti-deadzone, max deflection, smoothing, jitter filter, optional acceleration, per-axis sensitivity, inversion, a context multiplier (e.g. ADS), a **saturation indicator** and **DPI calibration**.
+- **Analog triggers and movement from keys**:
+  - **fixed** value, with modifier variants (`Mouse` = 100 %, `Alt+Mouse` = 50 %, `Ctrl+Mouse` = 25 %, `Alt+Ctrl+Mouse` = 75 %)
+  - **progressive** press (0 → 100 % over e.g. 800 ms)
+  - **incremental** (wheel ±5 %)
+  - **toggle** (0/25/50/75/100 %)
+  - **reset**
+  - walk modifier
+  - ramped steering
+- **Layers**: base plus hold, toggle and hotkey-selected layers, with inheritance and per-layer mouse settings. One key can press several buttons, e.g. `E` → L3 + R3 for the GTA special ability.
+- **Coexistence with the DualSense**: Chiaki-ng merges both pads. AnyKBtoPS watches the DualSense read-only, with drift thresholds and hysteresis. When you use it, all virtual input is released, including persistent trigger values. Keyboard and mouse resume on your next deliberate key press or mouse movement.
+- **Safety**:
+  - capture is never started automatically, and works only while the Chiaki window has focus (global capture must be chosen explicitly)
+  - `F8` toggles capture, `Ctrl+Alt+F12` is the emergency release
+  - capture stops automatically on session lock and on sleep
+  - the cursor is locked in the game window and mapped keys are hidden from other apps, only while capturing
+- **UI**: live DualShock 4 view, click-to-bind editor with conflict warnings, mouse curve editor, trigger editor, layer and profile management (import/export), diagnostics (loop rate, latency P50/P95/P99, missed deadlines, CPU/RAM, all controllers, live DualSense values), system tray.
 
-| Piece | What it does |
+| Controller & bindings | Mouse aiming |
 |---|---|
-| `InputBridge.Core` | Backend-independent controller state, neutral-state guarantees, quantization, backend interfaces |
-| `InputBridge.Backend.ViGEm` | Virtual DualShock 4 / Xbox 360 through ViGEmBus |
-| `InputBridge.Coexistence` | Read-only listing of HID game controllers. Each one is classified as physical USB, physical Bluetooth or ViGEm virtual. Devices are opened with **zero access rights**. |
-| `AnyKBtoPS.Probe` (`src/InputBridge.PoC`) | Console probe. Connects the virtual pad, plays scripted button, trigger and stick tests, holds partial trigger values, performs an emergency release and shows what the host sends back. |
-| `tests/InputBridge.UnitTests` | 64 unit tests: quantization, stick clamping, neutral and emergency-release guarantees, device classification |
+| ![Controller](docs/screenshots/2-controller.png) | ![Mouse](docs/screenshots/3-mouse.png) |
+| **Triggers** | **Diagnostics** |
+| ![Triggers](docs/screenshots/4-triggers.png) | ![Diagnostics](docs/screenshots/6-diagnostics.png) |
 
-## Requirements
+## Why the virtual pad is a DualShock 4 (not a DualSense)
 
-- Windows 10/11 x64
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build
-- **ViGEmBus driver**, installed by **you** from the official release: <https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0>
-  ViGEmBus is retired upstream; read [docs/SECURITY.md](docs/SECURITY.md#driver) before installing. AnyKBtoPS never installs drivers.
-- For the real test: a PlayStation with Remote Play, Chiaki-ng, and a DualSense
+1. ViGEmBus can only emulate a DualShock 4 or an Xbox 360 controller.
+2. It makes no difference to the console. Chiaki-ng merges all pads and sends the result to the PS5 as Remote Play input, so the game sees a DualSense.
+3. A fake DualSense would be **harmful**. Chiaki-ng sends adaptive-trigger effects and haptics only to devices with the DualSense VID/PID, so a fake one could pull that feedback away from your real pad.
+
+The touchpad **click** is supported, because the DS4 has a touchpad button too. Touch coordinates and swipes are not emulated yet. You can switch the virtual pad to Xbox 360 in the profile settings.
+
+## Install and run
+
+1. Windows 10/11 x64.
+2. Install the **ViGEmBus 1.22.0** driver yourself from the [official release](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0). Check its signature first (see [SECURITY.md](docs/SECURITY.md#driver)). AnyKBtoPS never installs drivers.
+3. Build and run (needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)):
+
+```powershell
+dotnet run --project src/InputBridge.App -c Release
+```
+
+4. Start Chiaki-ng (1.10.0 or newer), connect to the console, focus its window and press **F8**.
+
+Profiles and settings are stored in `data\` next to the executable (portable). If that folder is not writable, they go to `%LOCALAPPDATA%\AnyKBtoPS`.
 
 ## Build and test
 
@@ -42,44 +71,29 @@ dotnet build AnyKBtoPS.slnx -c Release
 dotnet test --solution AnyKBtoPS.slnx -c Release
 ```
 
-## Run the probe
+## Project layout
 
-```powershell
-# Only list the driver status and the game controllers that are present (read-only)
-dotnet run --project src/InputBridge.PoC -c Release -- --list
-
-# Interactive probe with a virtual DualShock 4 (use --x360 for a virtual Xbox 360 pad)
-dotnet run --project src/InputBridge.PoC -c Release
-```
-
-Probe keys (the console window must have focus):
-
-| Key | Action |
+| Project | Role |
 |---|---|
-| `c` / `d` | connect / disconnect the virtual controller (neutral is always sent first) |
-| `l` | list game controllers (physical vs virtual) |
-| `1` `2` `3` `4` `5` | button sweep, L2/R2 steps 10–100 %, left stick circle, right stick circle, D-pad sweep |
-| `x` | tap Cross |
-| `[` `]` / `;` `'` | lower / raise R2 or L2 by 5 % and hold it |
-| `n` / `Esc` | emergency release: every button, stick and trigger back to neutral |
-| `f` | feedback the host sent to the virtual pad (rumble / light bar counters) |
-| `q` / `Ctrl+C` | quit: neutral, then unplug |
+| `InputBridge.Core` | Controller state, quantization, backend interfaces, input frames, latency histogram |
+| `InputBridge.Analog` | Response curves, mouse-to-stick pipeline |
+| `InputBridge.Profiles` | JSON profiles, defaults, validation, migration, atomic storage |
+| `InputBridge.Mapping` | Layers, modifiers, analog modes → controller state |
+| `InputBridge.Input` | Raw Input, low-level hooks while capture is on, hotkeys, focus, lock/sleep notices |
+| `InputBridge.Coexistence` | Read-only controller listing, DualSense report parsing, activity monitor |
+| `InputBridge.Controllers` | 250 Hz loop on a high-resolution timer, arbitration, telemetry |
+| `InputBridge.Backend.ViGEm` | Virtual DS4 / X360 through ViGEmBus |
+| `InputBridge.App` | WPF desktop app (Fluent dark theme, tray) |
+| `InputBridge.PoC` | Console probe for hardware tests |
 
 ## Documentation
 
-- [Specification](docs/SPECIFICATION.md): full requirements (v1.1)
-- [Architecture and decision log](docs/ARCHITECTURE.md)
-- [Controller coexistence](docs/CONTROLLER-COEXISTENCE.md): how Chiaki-ng merges controllers, and the known risks
-- [Phase 0 manual test plan](docs/PHASE0-TEST-PLAN.md): hardware acceptance tests and a results table
-- [Security](docs/SECURITY.md) · [Dependencies](docs/DEPENDENCIES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Performance](docs/PERFORMANCE.md) · [Calibration](docs/CALIBRATION.md)
-- [AGENTS.md](AGENTS.md): rules for contributors and coding agents
+[Specification](docs/SPECIFICATION.md) · [Architecture & decisions](docs/ARCHITECTURE.md) · [Controller coexistence](docs/CONTROLLER-COEXISTENCE.md) · [Hardware test plan](docs/PHASE0-TEST-PLAN.md) · [Security](docs/SECURITY.md) · [Dependencies](docs/DEPENDENCIES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Performance](docs/PERFORMANCE.md) · [Calibration](docs/CALIBRATION.md) · [AGENTS.md](AGENTS.md)
 
-## Principles
+## Status
 
-Offline only. No telemetry. No admin rights. No injection. No reading or changing game or client memory. No hiding or exclusive capture of physical controllers. No silent driver installs. No raw keystroke logging.
+Everything above is implemented and covered by unit tests. **Gameplay with Chiaki-ng, a PS5 and a real DualSense has not been verified yet.** Results go in [COMPATIBILITY.md](docs/COMPATIBILITY.md); nothing is claimed before it is tested.
 
 ## License
 
-[MIT](LICENSE). Third-party components keep their own licenses; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
-
-AnyKBtoPS is not affiliated with Sony Interactive Entertainment, Microsoft, Rockstar Games or the Chiaki-ng project. "PlayStation", "DualSense" and "DualShock" are trademarks of Sony Interactive Entertainment.
+[MIT](LICENSE). AnyKBtoPS is not affiliated with Sony Interactive Entertainment, Microsoft, Rockstar Games or the Chiaki-ng project. "PlayStation", "DualSense" and "DualShock" are trademarks of Sony Interactive Entertainment.

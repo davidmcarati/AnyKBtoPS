@@ -1,0 +1,47 @@
+<UserControl x:Class="InputBridge.App.Pages.DiagnosticsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Margin="0,4,12,16">
+    <TextBlock Text="Diagnostics" Style="{StaticResource PageTitle}" />
+    <TextBlock Style="{StaticResource PageSubtitle}"
+               Text="Measured, not assumed: loop timing, latency distribution, missed deadlines, devices. Only aggregate numbers are kept: no keystrokes, no typed text, nothing written to disk." />
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition />
+        <ColumnDefinition />
+      </Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <DockPanel>
+            <TextBlock Text="RUNTIME" Style="{StaticResource CardTitle}" />
+            <Button Content="Reset statistics" Click="OnReset" HorizontalAlignment="Right" Padding="10,3" />
+          </DockPanel>
+          <TextBlock x:Name="RuntimeText" FontFamily="Consolas" LineHeight="20" Margin="0,6,0,0" />
+        </StackPanel>
+      </Border>
+      <StackPanel Grid.Column="1">
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="CONTROLLER COEXISTENCE" Style="{StaticResource CardTitle}" />
+            <TextBlock x:Name="CoexText" FontFamily="Consolas" LineHeight="20" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Text="ALL GAME CONTROLLERS (WINDOWS)" Style="{StaticResource CardTitle}" />
+              <Button Content="Rescan" Click="OnRescan" HorizontalAlignment="Right" Padding="10,3" />
+            </DockPanel>
+            <TextBlock x:Name="DevicesText" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="20" Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="EVENT LOG (in memory only)" Style="{StaticResource CardTitle}" />
+        <ListBox x:Name="LogList" Height="220" FontFamily="Consolas" FontSize="12" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

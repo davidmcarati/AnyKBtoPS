@@ -1,0 +1,55 @@
+<Window x:Class="InputBridge.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AnyKBtoPS" Width="1280" Height="860" MinWidth="1000" MinHeight="680"
+        Background="{StaticResource Bg}"
+        WindowStartupLocation="CenterScreen">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Brand -->
+    <StackPanel Grid.Row="0" Grid.Column="0" Margin="20,18,12,10">
+      <TextBlock Text="AnyKBtoPS" FontSize="22" FontWeight="Bold" />
+      <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" FontSize="11" />
+    </StackPanel>
+
+    <!-- Header: capture state + actions -->
+    <DockPanel Grid.Row="0" Grid.Column="1" Margin="12,16,20,8" LastChildFill="False">
+      <Border x:Name="CapturePill" CornerRadius="14" Padding="14,6" VerticalAlignment="Center" DockPanel.Dock="Left">
+        <StackPanel Orientation="Horizontal">
+          <Ellipse x:Name="CaptureDot" Width="10" Height="10" Margin="0,0,8,0" />
+          <TextBlock x:Name="CaptureText" FontWeight="SemiBold" />
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name="SourceText" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" DockPanel.Dock="Left" />
+      <Button x:Name="EmergencyButton" Content="Emergency release  (Ctrl+Alt+F12)" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="14,6" Click="OnEmergency" />
+      <Button x:Name="CaptureButton" Content="Start capture  (F8)" DockPanel.Dock="Right" Padding="14,6" Click="OnToggleCapture" FontWeight="SemiBold" />
+    </DockPanel>
+
+    <!-- Navigation -->
+    <ListBox x:Name="Nav" Grid.Row="1" Grid.Column="0" Margin="10,6,6,10" BorderThickness="0" Background="Transparent"
+             SelectionChanged="OnNavigate" FontSize="14">
+      <ListBoxItem Content="Dashboard" Padding="12,10" />
+      <ListBoxItem Content="Controller &amp; bindings" Padding="12,10" />
+      <ListBoxItem Content="Mouse aiming" Padding="12,10" />
+      <ListBoxItem Content="Triggers" Padding="12,10" />
+      <ListBoxItem Content="Layers &amp; profiles" Padding="12,10" />
+      <ListBoxItem Content="Diagnostics" Padding="12,10" />
+    </ListBox>
+
+    <ScrollViewer x:Name="PageHost" Grid.Row="1" Grid.Column="1" Margin="12,0,8,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" />
+
+    <!-- Validation banner / bind prompt -->
+    <Border x:Name="Banner" Grid.Row="2" Grid.ColumnSpan="2" Padding="16,8" Visibility="Collapsed">
+      <TextBlock x:Name="BannerText" TextWrapping="Wrap" Foreground="White" />
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Keyboard/mouse capture on Windows: Raw Input for mouse motion, low-level hooks for keys and
+    buttons ONLY while capture is armed, global hotkeys, focus tracking, session/power notices.
+    Nothing here writes input to disk or logs keystrokes.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>InputBridge.Input</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InputBridge.Core\InputBridge.Core.csproj" />
+    <ProjectReference Include="..\InputBridge.Profiles\InputBridge.Profiles.csproj" />
+  </ItemGroup>
+</Project>

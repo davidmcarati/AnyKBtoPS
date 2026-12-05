@@ -1,0 +1,211 @@
+using InputBridge.Coexistence;
+using InputBridge.Core.Diagnostics;
+using InputBridge.Core.Input;
+
+namespace InputBridge.UnitTests;
+
+public class DualSenseParserTests
+{
+    private static byte[] UsbReport(byte lx = 128, byte ly = 128, byte l2 = 0, byte r2 = 0, byte b0 = 0x08, byte b1 = 0, byte b2 = 0)
+    {
+        var r = new byte[64];
+        r[0] = 0x01;
+        r[1] = lx;
+        r[2] = ly;
+        r[3] = 128;
+        r[4] = 128;
+        r[5] = l2;
+        r[6] = r2;
+        r[8] = b0;
+        r[9] = b1;
+        r[10] = b2;
+        return r;
+    }
+
+    [Fact]
+    public void Usb_neutral_report()
+    {
+        Assert.True(DualSenseReportParser.TryParse(UsbReport(), bluetooth: false, out var s));
+        Assert.Equal(0u, s.Buttons);
+        Assert.Equal(PadState.HatNeutral, s.Hat);
+        Assert.InRange(s.LeftMagnitude, 0f, 0.01f);
+    }
+
+    [Fact]
+    public void Usb_cross_triggers_and_stick()
+    {
+        Assert.True(DualSenseReportParser.TryParse(UsbReport(lx: 255, ly: 0, l2: 255, r2: 128, b0: 0x28), false, out var s));
+        Assert.Equal(1f, s.LeftX, 2);
+        Assert.Equal(1f, s.LeftY, 2); // up is positive
+        Assert.Equal(1f, s.L2, 3);
+        Assert.InRange(s.R2, 0.49f, 0.51f);
+        Assert.Equal(0x2u, s.Buttons); // cross
+    }
+
+    [Fact]
+    public void L2_R2_digital_bits_are_not_counted_as_buttons()
+    {
+        Assert.True(DualSenseReportParser.TryParse(UsbReport(b1: 0x0C), false, out var s));
+        Assert.Equal(0u, s.Buttons);
+    }
+
+    [Fact]
+    public void Bluetooth_enhanced_report_is_shifted_by_one()
+    {
+        var r = new byte[78];
+        r[0] = 0x31;
+        r[2] = 0;
+        r[3] = 128;
+        r[4] = 128;
+        r[5] = 128;
+        r[6] = 0;
+        r[7] = 200;
+        r[9] = 0x08;
+        r[11] = 0x01; // PS
+        Assert.True(DualSenseReportParser.TryParse(r, bluetooth: true, out var s));
+        Assert.Equal(-1f, s.LeftX, 2);
+        Assert.InRange(s.R2, 0.78f, 0.79f);
+        Assert.Equal(1u << 12, s.Buttons);
+    }
+
+    [Fact]
+    public void Bluetooth_simple_report()
+    {
+        byte[] r = [0x01, 128, 128, 128, 128, 0x08, 0, 0, 255, 0];
+        Assert.True(DualSenseReportParser.TryParse(r, bluetooth: true, out var s));
+        Assert.Equal(1f, s.L2, 3);
+    }
+
+    [Fact]
+    public void Unknown_or_short_reports_are_ignored()
+    {
+        Assert.False(DualSenseReportParser.TryParse(new byte[5], false, out _));
+        var r = UsbReport();
+        r[0] = 0x05;
+        Assert.False(DualSenseReportParser.TryParse(r, false, out _));
+    }
+}
+
+public class PhysicalActivityDetectorTests
+{
+    private static PadState Stick(float x) => PadState.Neutral with { LeftX = x };
+
+    [Fact]
+    public void Drift_below_threshold_is_ignored()
+    {
+        var d = new PhysicalActivityDetector(0.3f, 0.15f);
+        Assert.False(d.Update(Stick(0.12f)));
+        Assert.False(d.Update(PadState.Neutral with { R2 = 0.1f }));
+    }
+
+    [Fact]
+    public void Deliberate_use_is_detected()
+    {
+        var d = new PhysicalActivityDetector(0.3f, 0.15f);
+        Assert.True(d.Update(Stick(0.5f)));
+        Assert.True(new PhysicalActivityDetector(0.3f, 0.15f).Update(PadState.Neutral with { Buttons = 1 }));
+        Assert.True(new PhysicalActivityDetector(0.3f, 0.15f).Update(PadState.Neutral with { Hat = 0 }));
+        Assert.True(new PhysicalActivityDetector(0.3f, 0.15f).Update(PadState.Neutral with { L2 = 0.3f }));
+    }
+
+    [Fact]
+    public void Hysteresis_keeps_activity_until_well_below_threshold()
+    {
+        var d = new PhysicalActivityDetector(0.3f, 0.15f);
+        Assert.True(d.Update(Stick(0.4f)));
+        Assert.True(d.Update(Stick(0.25f)));   // below threshold, above 60 %
+        Assert.False(d.Update(Stick(0.1f)));   // below 60 % of threshold
+        Assert.False(d.Update(Stick(0.25f)));  // needs the full threshold again
+    }
+}
+
+public class InputStateBufferTests
+{
+    [Fact]
+    public void Motion_is_consumed_exactly_once()
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame();
+        buffer.AddMouseMotion(5, -3);
+        buffer.AddMouseMotion(2, 1);
+        buffer.ReadInto(frame);
+        Assert.Equal(7, frame.MouseDx);
+        Assert.Equal(-2, frame.MouseDy);
+        buffer.ReadInto(frame);
+        Assert.Equal(0, frame.MouseDx);
+        Assert.Equal(0, frame.MouseDy);
+    }
+
+    [Fact]
+    public void High_resolution_wheel_keeps_remainder()
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame();
+        buffer.AddWheel(60);
+        buffer.ReadInto(frame);
+        Assert.Equal(0, frame.WheelSteps);
+        buffer.AddWheel(90);
+        buffer.ReadInto(frame);
+        Assert.Equal(1, frame.WheelSteps);
+        buffer.AddWheel(-150);
+        buffer.ReadInto(frame);
+        Assert.Equal(-1, frame.WheelSteps);
+    }
+
+    [Fact]
+    public void Keys_keep_press_order_and_release_all_clears()
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame();
+        buffer.KeyDown(KeyNames.Parse("A"));
+        buffer.KeyDown(KeyNames.Parse("D"));
+        buffer.KeyDown(KeyNames.Parse("A")); // auto-repeat does not change order
+        buffer.ReadInto(frame);
+        Assert.True(frame.PressOrder(KeyNames.Parse("D")) > frame.PressOrder(KeyNames.Parse("A")));
+        Assert.True(frame.IsDown(InputKey.Shift) == false);
+
+        buffer.ReleaseAll();
+        buffer.ReadInto(frame);
+        Assert.False(frame.AnyKeyDown);
+    }
+
+    [Fact]
+    public void Generic_modifier_matches_either_side()
+    {
+        var frame = new InputFrame();
+        frame.SetKey(InputKey.RightCtrl, 3);
+        Assert.True(frame.IsDown(InputKey.Ctrl));
+        Assert.False(frame.IsDown(InputKey.Alt));
+    }
+}
+
+public class LatencyHistogramTests
+{
+    [Fact]
+    public void Percentiles_are_ordered()
+    {
+        var h = new LatencyHistogram(binWidthMicros: 10, binCount: 1000);
+        for (var i = 1; i <= 1000; i++)
+        {
+            h.Record(i);
+        }
+
+        Assert.InRange(h.Percentile(50), 490, 510);
+        Assert.InRange(h.Percentile(95), 940, 960);
+        Assert.Equal(1000, h.MaxMicros);
+        Assert.Equal(1000, h.Count);
+    }
+
+    [Fact]
+    public void Overflow_and_invalid_values()
+    {
+        var h = new LatencyHistogram(binWidthMicros: 10, binCount: 10);
+        h.Record(double.NaN);
+        h.Record(-5);
+        h.Record(1_000_000);
+        Assert.Equal(1, h.Count);
+        Assert.Equal(1_000_000, h.Percentile(99));
+        h.Reset();
+        Assert.Equal(0, h.Count);
+    }
+}
