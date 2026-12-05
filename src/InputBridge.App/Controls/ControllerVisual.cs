@@ -8,8 +8,9 @@ using InputBridge.Profiles;
 namespace InputBridge.App.Controls;
 
 /// <summary>
-/// Live DualShock 4 drawing: buttons light up, sticks move, trigger bars fill. Clicking a control
-/// raises <see cref="ActionClicked"/> (click-to-bind in the controller editor).
+/// Live controller drawing in DualSense style (the console receives DualSense input; the button
+/// layout is identical to the virtual DualShock 4). Buttons glow when pressed, sticks move, trigger
+/// pressure fills L2/R2. Clicking a control raises <see cref="ActionClicked"/> (click-to-bind).
 /// </summary>
 public sealed class ControllerVisual : FrameworkElement
 {
@@ -21,20 +22,34 @@ public sealed class ControllerVisual : FrameworkElement
         nameof(Highlight), typeof(ControllerAction), typeof(ControllerVisual),
         new FrameworkPropertyMetadata(ControllerAction.None, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private const double DesignWidth = 520;
-    private const double DesignHeight = 330;
+    private const double W = 560;
+    private const double H = 360;
 
-    private static readonly Brush BodyBrush = Frozen(new LinearGradientBrush(Color.FromRgb(0x2B, 0x30, 0x3B), Color.FromRgb(0x1D, 0x21, 0x29), 90));
-    private static readonly Brush Idle = Frozen(new SolidColorBrush(Color.FromRgb(0x33, 0x39, 0x46)));
-    private static readonly Brush IdleStrong = Frozen(new SolidColorBrush(Color.FromRgb(0x23, 0x28, 0x31)));
-    private static readonly Brush Lit = Frozen(new SolidColorBrush(Color.FromRgb(0x3D, 0x7B, 0xFD)));
-    private static readonly Brush HighlightBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xF5, 0xA5, 0x24)));
-    private static readonly Brush TextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xC8, 0xCE, 0xDA)));
-    private static readonly Pen Outline = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x44, 0x4B, 0x5A)), 1.2));
-    private static readonly Pen HighlightPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xF5, 0xA5, 0x24)), 2.5));
-    private static readonly Typeface Face = new("Segoe UI");
+    private static readonly Color AccentColor = Color.FromRgb(0x3D, 0x7B, 0xFD);
+    private static readonly Brush Shell = Freeze(new LinearGradientBrush(
+        new GradientStopCollection { new(Color.FromRgb(0xFA, 0xFB, 0xFD), 0), new(Color.FromRgb(0xE3, 0xE6, 0xEC), 0.55), new(Color.FromRgb(0xC4, 0xC9, 0xD3), 1) },
+        90));
+    private static readonly Brush CenterPlate = Freeze(new LinearGradientBrush(Color.FromRgb(0x23, 0x26, 0x2D), Color.FromRgb(0x10, 0x12, 0x16), 90));
+    private static readonly Brush Touchpad = Freeze(new LinearGradientBrush(Color.FromRgb(0xF4, 0xF5, 0xF8), Color.FromRgb(0xDA, 0xDE, 0xE5), 90));
+    private static readonly Brush ButtonDark = Freeze(new RadialGradientBrush(Color.FromRgb(0x3A, 0x3F, 0x4A), Color.FromRgb(0x1C, 0x1F, 0x26)));
+    private static readonly Brush StickCap = Freeze(new RadialGradientBrush(Color.FromRgb(0x4A, 0x50, 0x5C), Color.FromRgb(0x17, 0x19, 0x1E)) { GradientOrigin = new Point(0.35, 0.3) });
+    private static readonly Brush StickWell = Freeze(new SolidColorBrush(Color.FromRgb(0x0B, 0x0C, 0x0F)));
+    private static readonly Brush TriggerBase = Freeze(new LinearGradientBrush(Color.FromRgb(0xE9, 0xEB, 0xF0), Color.FromRgb(0xB9, 0xBE, 0xC8), 90));
+    private static readonly Brush Glow = Freeze(new RadialGradientBrush(Color.FromArgb(0xFF, 0x6E, 0x9E, 0xFF), AccentColor));
+    private static readonly Brush AccentBrush = Freeze(new SolidColorBrush(AccentColor));
+    private static readonly Brush LightBar = Freeze(new LinearGradientBrush(Color.FromArgb(0x00, 0x3D, 0x7B, 0xFD), Color.FromArgb(0xFF, 0x5A, 0x9B, 0xFF), 90));
+    private static readonly Brush LabelDark = Freeze(new SolidColorBrush(Color.FromRgb(0x5B, 0x62, 0x70)));
+    private static readonly Brush LabelLight = Freeze(new SolidColorBrush(Color.FromRgb(0xD6, 0xDA, 0xE2)));
+    private static readonly Pen ShellEdge = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0x9A, 0xA1, 0xAE)), 1.2));
+    private static readonly Pen DarkEdge = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0x05, 0x06, 0x08)), 1));
+    private static readonly Pen HighlightPen = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0xF5, 0xA5, 0x24)), 3));
+    private static readonly Typeface Face = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
-    private readonly List<(ControllerAction Action, Rect Bounds)> _hitAreas = [];
+    private static readonly Geometry Body = BuildBody();
+    private static readonly Geometry Plate = BuildPlate();
+    private static readonly Geometry Pad = BuildTouchpad();
+
+    private readonly List<(ControllerAction Action, Rect Bounds)> _hit = [];
 
     public event EventHandler<ControllerAction>? ActionClicked;
 
@@ -52,9 +67,9 @@ public sealed class ControllerVisual : FrameworkElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var width = double.IsInfinity(availableSize.Width) ? DesignWidth : availableSize.Width;
-        var height = double.IsInfinity(availableSize.Height) ? width * DesignHeight / DesignWidth : availableSize.Height;
-        return new Size(width, Math.Min(height, width * DesignHeight / DesignWidth));
+        var width = double.IsInfinity(availableSize.Width) ? W : availableSize.Width;
+        var height = double.IsInfinity(availableSize.Height) ? width * H / W : availableSize.Height;
+        return new Size(width, Math.Min(height, width * H / W));
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -63,73 +78,68 @@ public sealed class ControllerVisual : FrameworkElement
         var (scale, offset) = Transform();
         var p = e.GetPosition(this);
         var design = new Point((p.X - offset.X) / scale, (p.Y - offset.Y) / scale);
-        foreach (var (action, bounds) in _hitAreas)
+        for (var i = _hit.Count - 1; i >= 0; i--)
         {
-            if (bounds.Contains(design))
+            if (_hit[i].Bounds.Contains(design))
             {
-                ActionClicked?.Invoke(this, action);
+                ActionClicked?.Invoke(this, _hit[i].Action);
                 e.Handled = true;
                 return;
             }
         }
     }
 
-    protected override void OnRender(DrawingContext dc)
+    protected override void OnRender(DrawingContext drawingContext)
     {
-        _hitAreas.Clear();
+        var dc = drawingContext;
+        _hit.Clear();
         var (scale, offset) = Transform();
         dc.PushTransform(new TranslateTransform(offset.X, offset.Y));
         dc.PushTransform(new ScaleTransform(scale, scale));
-
         var s = State;
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
-        // Triggers.
-        TriggerBar(dc, ControllerAction.L2, new Rect(70, 6, 110, 18), s.LeftTrigger, "L2", dpi);
-        TriggerBar(dc, ControllerAction.R2, new Rect(340, 6, 110, 18), s.RightTrigger, "R2", dpi);
+        // Triggers and bumpers sit behind the body.
+        Trigger(dc, ControllerAction.L2, new Rect(100, 0, 88, 44), s.LeftTrigger, "L2", dpi);
+        Trigger(dc, ControllerAction.R2, new Rect(372, 0, 88, 44), s.RightTrigger, "R2", dpi);
+        Bumper(dc, ControllerAction.L1, new Rect(92, 38, 104, 20), Has(s, ControllerButtons.L1), "L1", dpi);
+        Bumper(dc, ControllerAction.R1, new Rect(364, 38, 104, 20), Has(s, ControllerButtons.R1), "R1", dpi);
 
-        // Shoulders.
-        Pill(dc, ControllerAction.L1, new Rect(70, 32, 110, 16), Has(s, ControllerButtons.L1), "L1", dpi);
-        Pill(dc, ControllerAction.R1, new Rect(340, 32, 110, 16), Has(s, ControllerButtons.R1), "R1", dpi);
+        // Body, shadow, center plate, touchpad, light bar.
+        dc.PushTransform(new TranslateTransform(0, 6));
+        dc.DrawGeometry(Freeze(new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0))), null, Body);
+        dc.Pop();
+        dc.DrawGeometry(Shell, ShellEdge, Body);
+        dc.DrawGeometry(CenterPlate, DarkEdge, Plate);
+        Area(ControllerAction.TouchpadClick, new Rect(190, 66, 180, 96));
+        dc.DrawGeometry(Has(s, ControllerButtons.TouchpadClick) ? Glow : Touchpad, PenFor(ControllerAction.TouchpadClick, ShellEdge), Pad);
+        dc.DrawRoundedRectangle(LightBar, null, new Rect(184, 70, 4, 86), 2, 2);
+        dc.DrawRoundedRectangle(LightBar, null, new Rect(372, 70, 4, 86), 2, 2);
 
-        // Body with grips.
-        var body = new CombinedGeometry(
-            GeometryCombineMode.Union,
-            new RectangleGeometry(new Rect(40, 56, 440, 170), 56, 56),
-            new CombinedGeometry(
-                GeometryCombineMode.Union,
-                new EllipseGeometry(new Point(112, 238), 74, 78),
-                new EllipseGeometry(new Point(408, 238), 74, 78)));
-        dc.DrawGeometry(BodyBrush, Outline, body);
-
-        // Touchpad, Share, Options, PS.
-        var touch = new Rect(185, 62, 150, 82);
-        Area(ControllerAction.TouchpadClick, touch);
-        dc.DrawRoundedRectangle(Has(s, ControllerButtons.TouchpadClick) ? Lit : IdleStrong, PenFor(ControllerAction.TouchpadClick), touch, 10, 10);
-        Text(dc, "touchpad", new Point(260, 103), 11, dpi);
-        Pill(dc, ControllerAction.Share, new Rect(150, 70, 22, 12), Has(s, ControllerButtons.Share), string.Empty, dpi);
-        Pill(dc, ControllerAction.Options, new Rect(348, 70, 22, 12), Has(s, ControllerButtons.Options), string.Empty, dpi);
-        Text(dc, "share", new Point(161, 92), 9, dpi);
-        Text(dc, "options", new Point(359, 92), 9, dpi);
-        Circle(dc, ControllerAction.Ps, new Point(260, 196), 11, Has(s, ControllerButtons.Ps));
-        Text(dc, "PS", new Point(260, 196), 9, dpi);
+        // Create / Options.
+        SmallPill(dc, ControllerAction.Share, new Rect(156, 76, 9, 22), Has(s, ControllerButtons.Share));
+        SmallPill(dc, ControllerAction.Options, new Rect(395, 76, 9, 22), Has(s, ControllerButtons.Options));
+        Text(dc, "create", new Point(160, 108), 9, LabelDark, dpi);
+        Text(dc, "options", new Point(400, 108), 9, LabelDark, dpi);
 
         // D-pad.
         var d = s.DPad;
-        DPadArm(dc, ControllerAction.DPadUp, new Rect(103, 104, 24, 26), d is DPadDirection.North or DPadDirection.NorthEast or DPadDirection.NorthWest);
-        DPadArm(dc, ControllerAction.DPadDown, new Rect(103, 150, 24, 26), d is DPadDirection.South or DPadDirection.SouthEast or DPadDirection.SouthWest);
-        DPadArm(dc, ControllerAction.DPadLeft, new Rect(77, 128, 26, 24), d is DPadDirection.West or DPadDirection.NorthWest or DPadDirection.SouthWest);
-        DPadArm(dc, ControllerAction.DPadRight, new Rect(127, 128, 26, 24), d is DPadDirection.East or DPadDirection.NorthEast or DPadDirection.SouthEast);
+        DPadKey(dc, ControllerAction.DPadUp, new Point(122, 150), 0, d is DPadDirection.North or DPadDirection.NorthEast or DPadDirection.NorthWest);
+        DPadKey(dc, ControllerAction.DPadRight, new Point(122, 150), 90, d is DPadDirection.East or DPadDirection.NorthEast or DPadDirection.SouthEast);
+        DPadKey(dc, ControllerAction.DPadDown, new Point(122, 150), 180, d is DPadDirection.South or DPadDirection.SouthEast or DPadDirection.SouthWest);
+        DPadKey(dc, ControllerAction.DPadLeft, new Point(122, 150), 270, d is DPadDirection.West or DPadDirection.NorthWest or DPadDirection.SouthWest);
 
         // Face buttons.
-        FaceButton(dc, ControllerAction.Triangle, new Point(405, 108), Has(s, ControllerButtons.Triangle), Color.FromRgb(0x3C, 0xCB, 0x7F));
-        FaceButton(dc, ControllerAction.Circle, new Point(437, 140), Has(s, ControllerButtons.Circle), Color.FromRgb(0xF0, 0x44, 0x52));
-        FaceButton(dc, ControllerAction.Cross, new Point(405, 172), Has(s, ControllerButtons.Cross), Color.FromRgb(0x6F, 0xA8, 0xFF));
-        FaceButton(dc, ControllerAction.Square, new Point(373, 140), Has(s, ControllerButtons.Square), Color.FromRgb(0xE0, 0x7B, 0xD8));
+        FaceButton(dc, ControllerAction.Triangle, new Point(438, 118), Has(s, ControllerButtons.Triangle), Color.FromRgb(0x3C, 0xCB, 0x7F));
+        FaceButton(dc, ControllerAction.Circle, new Point(470, 150), Has(s, ControllerButtons.Circle), Color.FromRgb(0xF0, 0x55, 0x60));
+        FaceButton(dc, ControllerAction.Cross, new Point(438, 182), Has(s, ControllerButtons.Cross), Color.FromRgb(0x7A, 0xB0, 0xFF));
+        FaceButton(dc, ControllerAction.Square, new Point(406, 150), Has(s, ControllerButtons.Square), Color.FromRgb(0xE4, 0x86, 0xDC));
 
-        // Sticks.
-        Stick(dc, ControllerAction.L3, new Point(190, 206), s.LeftStick, Has(s, ControllerButtons.L3), "L3", dpi);
-        Stick(dc, ControllerAction.R3, new Point(330, 206), s.RightStick, Has(s, ControllerButtons.R3), "R3", dpi);
+        // Sticks, PS button, mute.
+        Stick(dc, ControllerAction.L3, new Point(212, 222), s.LeftStick, Has(s, ControllerButtons.L3), "L3", dpi);
+        Stick(dc, ControllerAction.R3, new Point(348, 222), s.RightStick, Has(s, ControllerButtons.R3), "R3", dpi);
+        PsButton(dc, new Point(280, 232), Has(s, ControllerButtons.Ps), dpi);
+        dc.DrawRoundedRectangle(Freeze(new SolidColorBrush(Color.FromRgb(0x2B, 0x2F, 0x37))), null, new Rect(270, 254, 20, 6), 3, 3);
 
         dc.Pop();
         dc.Pop();
@@ -137,68 +147,114 @@ public sealed class ControllerVisual : FrameworkElement
 
     private static bool Has(in ControllerState s, ControllerButtons b) => (s.Buttons & b) != 0;
 
-    private static T Frozen<T>(T freezable)
+    private static T Freeze<T>(T f)
         where T : Freezable
     {
-        freezable.Freeze();
-        return freezable;
+        f.Freeze();
+        return f;
+    }
+
+    private static PathGeometry Mirror(string rightHalf)
+    {
+        var right = Geometry.Parse(rightHalf);
+        var left = right.Clone();
+        left.Transform = new MatrixTransform(-1, 0, 0, 1, W, 0);
+        var union = new CombinedGeometry(GeometryCombineMode.Union, left, right);
+        return union.GetFlattenedPathGeometry(0.15, ToleranceType.Absolute);
+    }
+
+    /// <summary>Right half of the body; the left half is its mirror image.</summary>
+    private static Geometry BuildBody()
+    {
+        var g = Mirror(
+            "M 276,60 L 372,58 C 420,54 458,58 482,82 C 506,106 520,150 532,206 " +
+            "C 542,256 548,300 530,326 C 512,350 470,352 446,330 C 426,312 410,284 392,268 " +
+            "C 372,252 330,246 276,246 Z");
+        g.Freeze();
+        return g;
+    }
+
+    private static Geometry BuildPlate()
+    {
+        var g = Mirror(
+            "M 276,150 L 372,150 C 388,168 396,196 398,224 C 400,248 392,262 382,268 " +
+            "C 360,256 326,250 276,250 Z");
+        g.Freeze();
+        return g;
+    }
+
+    private static Geometry BuildTouchpad()
+    {
+        var g = Geometry.Parse("M 196,66 L 364,66 C 368,66 370,70 370,74 L 366,150 C 365,158 360,162 352,162 L 208,162 C 200,162 195,158 194,150 L 190,74 C 190,70 192,66 196,66 Z");
+        g.Freeze();
+        return g;
     }
 
     private (double Scale, Point Offset) Transform()
     {
-        var scale = Math.Min(ActualWidth / DesignWidth, ActualHeight / DesignHeight);
+        var scale = Math.Min(ActualWidth / W, ActualHeight / H);
         if (scale <= 0 || double.IsNaN(scale))
         {
             scale = 1;
         }
 
-        return (scale, new Point((ActualWidth - (DesignWidth * scale)) / 2, (ActualHeight - (DesignHeight * scale)) / 2));
+        return (scale, new Point((ActualWidth - (W * scale)) / 2, (ActualHeight - (H * scale)) / 2));
     }
 
-    private Pen PenFor(ControllerAction action) => Highlight == action ? HighlightPen : Outline;
+    private Pen PenFor(ControllerAction action, Pen normal) => Highlight == action ? HighlightPen : normal;
 
-    private void Area(ControllerAction action, Rect bounds) => _hitAreas.Add((action, bounds));
+    private void Area(ControllerAction action, Rect bounds) => _hit.Add((action, bounds));
 
-    private void TriggerBar(DrawingContext dc, ControllerAction action, Rect r, float value, string label, double dpi)
+    private void Trigger(DrawingContext dc, ControllerAction action, Rect r, float value, string label, double dpi)
     {
         Area(action, r);
-        dc.DrawRoundedRectangle(IdleStrong, PenFor(action), r, 6, 6);
+        var shape = new RectangleGeometry(r, 14, 14);
+        dc.DrawGeometry(TriggerBase, PenFor(action, ShellEdge), shape);
         if (value > 0)
         {
-            dc.DrawRoundedRectangle(Lit, null, new Rect(r.X, r.Y, Math.Max(r.Width * value, 6), r.Height), 6, 6);
+            dc.PushClip(shape);
+            var fill = new Rect(r.X, r.Bottom - (r.Height * value), r.Width, r.Height * value);
+            dc.DrawRectangle(Glow, null, fill);
+            dc.Pop();
         }
 
-        Text(dc, $"{label}  {value * 100:0}%", new Point(r.X + (r.Width / 2), r.Y + (r.Height / 2)), 11, dpi);
+        Text(dc, $"{label} {value * 100:0}%", new Point(r.X + (r.Width / 2), r.Y + 17), 11, value > 0.55f ? Brushes.White : LabelDark, dpi);
     }
 
-    private void Pill(DrawingContext dc, ControllerAction action, Rect r, bool pressed, string label, double dpi)
+    private void Bumper(DrawingContext dc, ControllerAction action, Rect r, bool pressed, string label, double dpi)
     {
         Area(action, r);
-        dc.DrawRoundedRectangle(pressed ? Lit : Idle, PenFor(action), r, r.Height / 2, r.Height / 2);
-        if (label.Length > 0)
-        {
-            Text(dc, label, new Point(r.X + (r.Width / 2), r.Y + (r.Height / 2)), 11, dpi);
-        }
+        dc.DrawRoundedRectangle(pressed ? Glow : ButtonDark, PenFor(action, DarkEdge), r, 9, 9);
+        Text(dc, label, new Point(r.X + (r.Width / 2), r.Y + (r.Height / 2)), 10, LabelLight, dpi);
     }
 
-    private void Circle(DrawingContext dc, ControllerAction action, Point c, double radius, bool pressed)
+    private void SmallPill(DrawingContext dc, ControllerAction action, Rect r, bool pressed)
     {
-        Area(action, new Rect(c.X - radius, c.Y - radius, radius * 2, radius * 2));
-        dc.DrawEllipse(pressed ? Lit : Idle, PenFor(action), c, radius, radius);
+        Area(action, new Rect(r.X - 6, r.Y - 4, r.Width + 12, r.Height + 8));
+        dc.DrawRoundedRectangle(pressed ? Glow : ButtonDark, PenFor(action, DarkEdge), r, 4, 4);
     }
 
-    private void DPadArm(DrawingContext dc, ControllerAction action, Rect r, bool pressed)
+    private void DPadKey(DrawingContext dc, ControllerAction action, Point center, double angle, bool pressed)
     {
-        Area(action, r);
-        dc.DrawRoundedRectangle(pressed ? Lit : Idle, PenFor(action), r, 4, 4);
+        // An arrow-ish key pointing outwards, drawn for "up" and rotated.
+        var key = Geometry.Parse("M -11,-44 L 11,-44 C 14,-44 15,-42 15,-39 L 15,-20 L 0,-8 L -15,-20 L -15,-39 C -15,-42 -14,-44 -11,-44 Z").Clone();
+        var transform = new TransformGroup();
+        transform.Children.Add(new RotateTransform(angle));
+        transform.Children.Add(new TranslateTransform(center.X, center.Y));
+        key.Transform = transform;
+        Area(action, key.Bounds);
+        dc.DrawGeometry(pressed ? Glow : ButtonDark, PenFor(action, DarkEdge), key);
+        var arrow = Geometry.Parse("M -5,-30 L 5,-30 L 0,-37 Z").Clone();
+        arrow.Transform = transform;
+        dc.DrawGeometry(pressed ? Brushes.White : LabelDark, null, arrow);
     }
 
     private void FaceButton(DrawingContext dc, ControllerAction action, Point c, bool pressed, Color symbol)
     {
-        const double r = 15;
+        const double r = 16;
         Area(action, new Rect(c.X - r, c.Y - r, r * 2, r * 2));
-        dc.DrawEllipse(pressed ? Lit : IdleStrong, PenFor(action), c, r, r);
-        var pen = new Pen(new SolidColorBrush(pressed ? Colors.White : symbol), 2);
+        dc.DrawEllipse(pressed ? Glow : ButtonDark, PenFor(action, DarkEdge), c, r, r);
+        var pen = new Pen(new SolidColorBrush(pressed ? Colors.White : symbol), 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
         pen.Freeze();
         switch (action)
         {
@@ -206,43 +262,52 @@ public sealed class ControllerVisual : FrameworkElement
                 var tri = new StreamGeometry();
                 using (var g = tri.Open())
                 {
-                    g.BeginFigure(new Point(c.X, c.Y - 7), false, true);
-                    g.LineTo(new Point(c.X + 7, c.Y + 5), true, false);
-                    g.LineTo(new Point(c.X - 7, c.Y + 5), true, false);
+                    g.BeginFigure(new Point(c.X, c.Y - 7.5), false, true);
+                    g.LineTo(new Point(c.X + 7.5, c.Y + 5.5), true, false);
+                    g.LineTo(new Point(c.X - 7.5, c.Y + 5.5), true, false);
                 }
 
                 dc.DrawGeometry(null, pen, tri);
                 break;
             case ControllerAction.Circle:
-                dc.DrawEllipse(null, pen, c, 6.5, 6.5);
+                dc.DrawEllipse(null, pen, c, 7, 7);
                 break;
             case ControllerAction.Cross:
-                dc.DrawLine(pen, new Point(c.X - 6, c.Y - 6), new Point(c.X + 6, c.Y + 6));
-                dc.DrawLine(pen, new Point(c.X + 6, c.Y - 6), new Point(c.X - 6, c.Y + 6));
+                dc.DrawLine(pen, new Point(c.X - 6.5, c.Y - 6.5), new Point(c.X + 6.5, c.Y + 6.5));
+                dc.DrawLine(pen, new Point(c.X + 6.5, c.Y - 6.5), new Point(c.X - 6.5, c.Y + 6.5));
                 break;
             default:
-                dc.DrawRectangle(null, pen, new Rect(c.X - 6, c.Y - 6, 12, 12));
+                dc.DrawRectangle(null, pen, new Rect(c.X - 6.5, c.Y - 6.5, 13, 13));
                 break;
         }
     }
 
     private void Stick(DrawingContext dc, ControllerAction click, Point c, StickPosition p, bool pressed, string label, double dpi)
     {
-        const double baseRadius = 32;
-        Area(click, new Rect(c.X - baseRadius, c.Y - baseRadius, baseRadius * 2, baseRadius * 2));
-        dc.DrawEllipse(IdleStrong, PenFor(click), c, baseRadius, baseRadius);
-        var cross = new Pen(Idle, 1);
-        cross.Freeze();
-        dc.DrawLine(cross, new Point(c.X - baseRadius + 6, c.Y), new Point(c.X + baseRadius - 6, c.Y));
-        dc.DrawLine(cross, new Point(c.X, c.Y - baseRadius + 6), new Point(c.X, c.Y + baseRadius - 6));
-        var knob = new Point(c.X + (p.X * (baseRadius - 12)), c.Y - (p.Y * (baseRadius - 12)));
-        dc.DrawEllipse(pressed ? Lit : (p.Magnitude > 0.01f ? HighlightBrush : Idle), Outline, knob, 13, 13);
-        Text(dc, label, knob, 9, dpi);
+        const double well = 33;
+        const double travel = 15;
+        Area(click, new Rect(c.X - well, c.Y - well, well * 2, well * 2));
+        dc.DrawEllipse(StickWell, PenFor(click, DarkEdge), c, well, well);
+        var ring = new Pen(Freeze(new SolidColorBrush(Color.FromRgb(0x2C, 0x30, 0x38))), 1);
+        ring.Freeze();
+        dc.DrawEllipse(null, ring, c, travel, travel);
+        var knob = new Point(c.X + (p.X * travel), c.Y - (p.Y * travel));
+        var active = p.Magnitude > 0.01f;
+        dc.DrawEllipse(pressed ? Glow : StickCap, active ? new Pen(AccentBrush, 2.5) : DarkEdge, knob, 22, 22);
+        dc.DrawEllipse(null, ring, knob, 16, 16);
+        Text(dc, label, knob, 10, LabelLight, dpi);
     }
 
-    private static void Text(DrawingContext dc, string text, Point center, double size, double dpi)
+    private void PsButton(DrawingContext dc, Point c, bool pressed, double dpi)
     {
-        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, size, TextBrush, dpi);
+        Area(ControllerAction.Ps, new Rect(c.X - 12, c.Y - 12, 24, 24));
+        dc.DrawEllipse(pressed ? Glow : ButtonDark, PenFor(ControllerAction.Ps, DarkEdge), c, 11, 11);
+        Text(dc, "PS", c, 9, LabelLight, dpi);
+    }
+
+    private static void Text(DrawingContext dc, string text, Point center, double size, Brush brush, double dpi)
+    {
+        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, size, brush, dpi);
         dc.DrawText(ft, new Point(center.X - (ft.Width / 2), center.Y - (ft.Height / 2)));
     }
 }
