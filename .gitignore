@@ -25,3 +25,6 @@ local-config/
 
 ## Portable runtime data created next to the executable
 data/
+
+## Local Claude Code session config (machine-specific)
+.claude/
