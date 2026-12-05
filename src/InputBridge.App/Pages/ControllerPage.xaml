@@ -6,37 +6,36 @@
   <StackPanel Margin="0,4,12,16">
     <TextBlock Text="Controller &amp; bindings" Style="{StaticResource PageTitle}" />
     <TextBlock Style="{StaticResource PageSubtitle}"
-               Text="Click any button on the controller to add a binding for it, then press the key or mouse button you want. Bindings in higher layers override the same input in lower layers. When several bindings share an input, the one whose modifiers are all held and that has the most modifiers wins." />
-    <Grid>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="3*" />
-        <ColumnDefinition Width="2*" />
-      </Grid.ColumnDefinitions>
-      <Border Style="{StaticResource Card}">
-        <StackPanel>
-          <DockPanel Margin="0,0,0,8">
-            <TextBlock Text="Layer" Style="{StaticResource Label}" />
-            <ComboBox x:Name="LayerBox" Width="240" HorizontalAlignment="Left" SelectionChanged="OnLayerSelected" />
-            <TextBlock x:Name="LayerInfo" Style="{StaticResource Label}" Margin="12,0,0,0" />
-          </DockPanel>
-          <c:ControllerVisual x:Name="Pad" Height="320" ActionClicked="OnPadClicked" Cursor="Hand" />
-        </StackPanel>
-      </Border>
-      <Border Grid.Column="1" Style="{StaticResource Card}">
-        <StackPanel>
-          <TextBlock Text="WARNINGS" Style="{StaticResource CardTitle}" />
-          <ItemsControl x:Name="WarningList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{StaticResource Muted}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
-    </Grid>
+               Text="The blue labels show which key presses each button. To change one: click the button on the controller, then press the key or mouse button you want. Changes apply immediately and are saved automatically." />
     <Border Style="{StaticResource Card}">
-      <p:BindingsGrid x:Name="Bindings" />
+      <StackPanel>
+        <WrapPanel Margin="0,0,0,8">
+          <TextBlock Text="Layer" Style="{StaticResource Label}" />
+          <ComboBox x:Name="LayerBox" Width="220" SelectionChanged="OnLayerSelected" />
+          <TextBlock x:Name="LayerInfo" Style="{StaticResource Label}" Margin="12,0,24,0" />
+          <Button Content="Reset this layer" Click="OnResetLayer" Padding="12,5" Margin="0,0,8,0" ToolTip="Restore this layer's bindings and mouse settings from the built-in defaults" />
+          <Button Content="Reset whole profile" Click="OnResetProfile" Padding="12,5" ToolTip="Restore every layer and setting of this profile from the built-in defaults" />
+        </WrapPanel>
+        <c:ControllerVisual x:Name="Pad" Height="400" ActionClicked="OnPadClicked" Cursor="Hand" />
+      </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="BINDINGS IN THIS LAYER" Style="{StaticResource CardTitle}" />
+        <p:BindingsGrid x:Name="Bindings" />
+      </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="WARNINGS" Style="{StaticResource CardTitle}" />
+        <ItemsControl x:Name="WarningList">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,4" Foreground="{StaticResource Muted}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
     </Border>
   </StackPanel>
 </UserControl>

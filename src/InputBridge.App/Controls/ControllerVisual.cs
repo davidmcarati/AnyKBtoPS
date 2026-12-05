@@ -50,6 +50,18 @@ public sealed class ControllerVisual : FrameworkElement
     private static readonly Geometry Pad = BuildTouchpad();
 
     private readonly List<(ControllerAction Action, Rect Bounds)> _hit = [];
+    private IReadOnlyDictionary<ControllerAction, string>? _keyLabels;
+
+    /// <summary>Key names drawn next to each control (null = no labels).</summary>
+    public IReadOnlyDictionary<ControllerAction, string>? KeyLabels
+    {
+        get => _keyLabels;
+        set
+        {
+            _keyLabels = value;
+            InvalidateVisual();
+        }
+    }
 
     public event EventHandler<ControllerAction>? ActionClicked;
 
@@ -140,6 +152,11 @@ public sealed class ControllerVisual : FrameworkElement
         Stick(dc, ControllerAction.R3, new Point(348, 222), s.RightStick, Has(s, ControllerButtons.R3), "R3", dpi);
         PsButton(dc, new Point(280, 232), Has(s, ControllerButtons.Ps), dpi);
         dc.DrawRoundedRectangle(Freeze(new SolidColorBrush(Color.FromRgb(0x2B, 0x2F, 0x37))), null, new Rect(270, 254, 20, 6), 3, 3);
+
+        if (_keyLabels is { Count: > 0 } labels)
+        {
+            DrawKeyLabels(dc, labels, dpi);
+        }
 
         dc.Pop();
         dc.Pop();
@@ -303,6 +320,58 @@ public sealed class ControllerVisual : FrameworkElement
         Area(ControllerAction.Ps, new Rect(c.X - 12, c.Y - 12, 24, 24));
         dc.DrawEllipse(pressed ? Glow : ButtonDark, PenFor(ControllerAction.Ps, DarkEdge), c, 11, 11);
         Text(dc, "PS", c, 9, LabelLight, dpi);
+    }
+
+// Where each key label goes: anchor point and horizontal alignment (-1 right-aligned, 0 centered, 1 left-aligned).
+    private static readonly Dictionary<ControllerAction, (Point Anchor, int Align)> LabelSpots = new()
+    {
+        [ControllerAction.L2] = (new Point(94, 22), -1),
+        [ControllerAction.R2] = (new Point(466, 22), 1),
+        [ControllerAction.L1] = (new Point(86, 48), -1),
+        [ControllerAction.R1] = (new Point(474, 48), 1),
+        [ControllerAction.Share] = (new Point(150, 70), -1),
+        [ControllerAction.Options] = (new Point(410, 70), 1),
+        [ControllerAction.DPadUp] = (new Point(122, 96), 0),
+        [ControllerAction.DPadDown] = (new Point(122, 204), 0),
+        [ControllerAction.DPadLeft] = (new Point(74, 150), -1),
+        [ControllerAction.DPadRight] = (new Point(168, 150), 1),
+        [ControllerAction.Triangle] = (new Point(438, 92), 0),
+        [ControllerAction.Circle] = (new Point(490, 150), 1),
+        [ControllerAction.Cross] = (new Point(438, 208), 0),
+        [ControllerAction.Square] = (new Point(386, 150), -1),
+        [ControllerAction.TouchpadClick] = (new Point(280, 140), 0),
+        [ControllerAction.L3] = (new Point(212, 266), 0),
+        [ControllerAction.R3] = (new Point(348, 266), 0),
+        [ControllerAction.LeftStickUp] = (new Point(212, 288), 0),
+        [ControllerAction.RightStickUp] = (new Point(348, 288), 0),
+        [ControllerAction.Ps] = (new Point(280, 284), 0),
+    };
+
+    private static readonly Brush ChipBrush = Freeze(new SolidColorBrush(Color.FromArgb(0xF0, 0x1A, 0x1E, 0x27)));
+    private static readonly Pen ChipPen = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0x3D, 0x7B, 0xFD)), 1));
+
+    private static void DrawKeyLabels(DrawingContext dc, IReadOnlyDictionary<ControllerAction, string> labels, double dpi)
+    {
+        foreach (var (action, text) in labels)
+        {
+            if (string.IsNullOrEmpty(text) || !LabelSpots.TryGetValue(action, out var spot))
+            {
+                continue;
+            }
+
+            var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 10, Brushes.White, dpi);
+            var width = ft.Width + 10;
+            var height = ft.Height + 4;
+            var x = spot.Align switch
+            {
+                < 0 => spot.Anchor.X - width,
+                > 0 => spot.Anchor.X,
+                _ => spot.Anchor.X - (width / 2),
+            };
+            var rect = new Rect(x, spot.Anchor.Y - (height / 2), width, height);
+            dc.DrawRoundedRectangle(ChipBrush, ChipPen, rect, 5, 5);
+            dc.DrawText(ft, new Point(rect.X + 5, rect.Y + 2));
+        }
     }
 
     private static void Text(DrawingContext dc, string text, Point center, double size, Brush brush, double dpi)

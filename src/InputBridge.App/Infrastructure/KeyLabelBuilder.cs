@@ -1,0 +1,124 @@
+using InputBridge.Core.Input;
+using InputBridge.Profiles;
+
+namespace InputBridge.App.Infrastructure;
+
+/// <summary>
+/// Builds the short key labels shown on the controller drawing: for a given layer, which keys
+/// press each controller button once that layer is active (bindings of lower layers are inherited
+/// unless the same key is re-bound higher up).
+/// </summary>
+public static class KeyLabelBuilder
+{
+    public static IReadOnlyDictionary<ControllerAction, string> Build(Profile profile, int layerIndex)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        layerIndex = Math.Clamp(layerIndex, 0, Math.Max(profile.Layers.Count - 1, 0));
+
+        // Effective bindings: for every input, the bindings of the highest layer (≤ layerIndex) that uses it.
+        var effective = new Dictionary<string, List<Binding>>(StringComparer.OrdinalIgnoreCase);
+        for (var li = 0; li <= layerIndex && li < profile.Layers.Count; li++)
+        {
+            foreach (var group in profile.Layers[li].Bindings.GroupBy(b => Normalize(b.Input)))
+            {
+                effective[group.Key] = [.. group];
+            }
+        }
+
+        var byAction = new Dictionary<ControllerAction, List<string>>();
+        foreach (var binding in effective.Values.SelectMany(b => b))
+        {
+            var key = Abbreviate(binding.Input);
+            var text = binding.Modifiers.Count > 0
+                ? string.Join('+', binding.Modifiers.Select(Abbreviate)) + "+" + key
+                : key;
+            if (binding.Modifiers.Count > 0 && binding.Action is ControllerAction.L2 or ControllerAction.R2)
+            {
+                continue; // pressure variants (Alt+LMB 50 %) would clutter the picture
+            }
+
+            if (!byAction.TryGetValue(binding.Action, out var list))
+            {
+                byAction[binding.Action] = list = [];
+            }
+
+            if (!list.Contains(text))
+            {
+                list.Add(text);
+            }
+        }
+
+        var labels = new Dictionary<ControllerAction, string>();
+        foreach (var (action, keys) in byAction)
+        {
+            if (action is >= ControllerAction.LeftStickUp and <= ControllerAction.RightStickRight)
+            {
+                continue;
+            }
+
+            labels[action] = string.Join(" / ", keys.Take(2));
+        }
+
+        labels[ControllerAction.LeftStickUp] = StickLabel(byAction, ControllerAction.LeftStickUp, MouseTargetFor(profile, layerIndex) == MouseTarget.LeftStick);
+        labels[ControllerAction.RightStickUp] = StickLabel(byAction, ControllerAction.RightStickUp, MouseTargetFor(profile, layerIndex) == MouseTarget.RightStick);
+        return labels;
+    }
+
+    private static MouseTarget? MouseTargetFor(Profile profile, int layerIndex)
+    {
+        for (var li = layerIndex; li >= 0; li--)
+        {
+            if (profile.Layers[li].Mouse is { } mouse)
+            {
+                return mouse.Target;
+            }
+        }
+
+        return null;
+    }
+
+    private static string StickLabel(Dictionary<ControllerAction, List<string>> byAction, ControllerAction up, bool mouse)
+    {
+        string First(ControllerAction a) => byAction.TryGetValue(a, out var k) && k.Count > 0 ? k[0] : string.Empty;
+        var u = First(up);
+        var d = First(up + 1);
+        var l = First(up + 2);
+        var r = First(up + 3);
+        var keys = u == "W" && l == "A" && d == "S" && r == "D" ? "WASD" : string.Concat(u, l, d, r);
+        if (mouse)
+        {
+            return keys.Length > 0 ? keys + " + Mouse" : "Mouse";
+        }
+
+        return keys;
+    }
+
+    private static string Normalize(string? key) => KeyNames.TryParse(key, out var k) ? KeyNames.GetName(k) : key ?? string.Empty;
+
+    /// <summary>Compact names for the picture.</summary>
+    public static string Abbreviate(string key) => Normalize(key) switch
+    {
+        "MouseLeft" => "LMB",
+        "MouseRight" => "RMB",
+        "MouseMiddle" => "MMB",
+        "MouseX1" => "Mouse4",
+        "MouseX2" => "Mouse5",
+        "WheelUp" => "Wheel↑",
+        "WheelDown" => "Wheel↓",
+        "LeftShift" => "Shift",
+        "RightShift" => "RShift",
+        "LeftCtrl" => "Ctrl",
+        "RightCtrl" => "RCtrl",
+        "LeftAlt" => "Alt",
+        "RightAlt" => "RAlt",
+        "Escape" => "Esc",
+        "Backquote" => "~",
+        "CapsLock" => "Caps",
+        "Backspace" => "Bksp",
+        "Up" => "↑",
+        "Down" => "↓",
+        "Left" => "←",
+        "Right" => "→",
+        var other => other,
+    };
+}

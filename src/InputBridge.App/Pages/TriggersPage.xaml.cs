@@ -18,6 +18,7 @@ public partial class TriggersPage : UserControl, ILivePage, IProfileAware
         Bindings.Host = window;
         Bindings.RowFilter = b => b.Action is ControllerAction.L2 or ControllerAction.R2;
         Bindings.NewBindingAction = ControllerAction.R2;
+        Bindings.ShowAdvanced(true);
         OnProfileSwitched();
     }
 

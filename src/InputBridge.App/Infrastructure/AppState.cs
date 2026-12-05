@@ -106,6 +106,51 @@ public sealed class AppState : IDisposable
 
     public void SaveSettings() => Store.SaveSettings(Settings);
 
+    /// <summary>Replaces the working profile with its built-in defaults (or the generic layout for custom profiles), keeping id and name.</summary>
+    public void ResetProfileToDefaults()
+    {
+        var current = Working;
+        var builtIn = DefaultProfiles.ById(current.Id);
+        var fresh = builtIn ?? DefaultProfiles.Generic();
+        fresh.Id = current.Id;
+        if (builtIn is null)
+        {
+            fresh.Name = current.Name;
+        }
+
+        var index = Profiles.IndexOf(current);
+        if (index >= 0)
+        {
+            Profiles[index] = fresh;
+        }
+
+        SwitchProfile(fresh);
+    }
+
+    /// <summary>
+    /// Restores one layer (matched by name) from the defaults of this profile. Returns false when
+    /// the defaults have no layer with that name.
+    /// </summary>
+    public bool ResetLayerToDefaults(int layerIndex)
+    {
+        if (layerIndex < 0 || layerIndex >= Working.Layers.Count)
+        {
+            return false;
+        }
+
+        var defaults = DefaultProfiles.ById(Working.Id) ?? DefaultProfiles.Generic();
+        var name = Working.Layers[layerIndex].Name;
+        var match = defaults.Layers.FirstOrDefault(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? (layerIndex == 0 ? defaults.Layers[0] : null);
+        if (match is null)
+        {
+            return false;
+        }
+
+        Working.Layers[layerIndex] = match;
+        return true;
+    }
+
     public void Dispose()
     {
         Engine.Dispose();

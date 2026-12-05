@@ -72,8 +72,16 @@ public readonly record struct MouseStickResult(StickPosition Stick, float Reques
 /// </summary>
 public sealed class MouseStickProcessor
 {
-    private const int Capacity = 256;
+    private const int Capacity = 512;
+
+    /// <summary>At slow hand speeds the window grows until it holds this many counts…</summary>
+    private const int MinCounts = 4;
+
+    /// <summary>…but never beyond this, so the stick still returns to center quickly after a stop.</summary>
+    private const double MaxWindowSeconds = 0.05;
+
     private readonly double[] _times = new double[Capacity];
+    private readonly double[] _dts = new double[Capacity];
     private readonly int[] _dx = new int[Capacity];
     private readonly int[] _dy = new int[Capacity];
     private int _head;
@@ -100,32 +108,55 @@ public sealed class MouseStickProcessor
         ArgumentNullException.ThrowIfNull(curve);
         dt = double.IsFinite(dt) ? Math.Clamp(dt, 0.0001, 0.25) : 0.004;
 
-        Push(now, dx, dy);
+        Push(now, dx, dy, dt);
 
-        var window = Math.Max(p.WindowMs, 0f) / 1000.0;
+        // Velocity = counts / covered time over a window of at least WindowMs. At low speeds a short
+        // window often holds 0 or 1 counts, so the estimate would flicker between 0 and the
+        // anti-deadzone and the camera stutters. The window therefore grows (up to 50 ms) until it
+        // holds a few counts. Old movement is never replayed beyond that limit.
+        var minWindow = Math.Max(p.WindowMs, 0f) / 1000.0;
+        var maxWindow = Math.Max(minWindow, MaxWindowSeconds);
         long sumX = 0;
         long sumY = 0;
-        var cutoff = now - Math.Max(window, dt) + 1e-9;
+        double covered = 0;
         var kept = 0;
         for (var i = 0; i < _count; i++)
         {
             var index = (_head - 1 - i + Capacity) % Capacity;
-            if (_times[index] < cutoff)
+            if (covered >= minWindow && (Math.Abs(sumX) + Math.Abs(sumY) >= MinCounts || covered >= maxWindow - 1e-9))
             {
                 break;
             }
 
+            if (now - _times[index] > maxWindow + 0.25)
+            {
+                break; // stale history from before a pause
+            }
+
             sumX += _dx[index];
             sumY += _dy[index];
+            covered += _dts[index];
             kept++;
         }
 
-        _count = kept;
+        // Keep only what the longest window can need.
+        var keep = 0;
+        for (var i = 0; i < _count; i++)
+        {
+            var index = (_head - 1 - i + Capacity) % Capacity;
+            if (now - _times[index] > maxWindow + 0.05)
+            {
+                break;
+            }
+
+            keep++;
+        }
+
+        _count = Math.Max(keep, kept);
 
         // Divide by the covered time, never less than the current frame: a long stall cannot turn
         // its accumulated movement into a spike.
-        var duration = Math.Max(window, dt);
-        var dpi = p.Dpi > 0 ? p.Dpi : 800f;
+        var duration = Math.Max(covered, dt);        var dpi = p.Dpi > 0 ? p.Dpi : 800f;
         var vx = (float)(sumX / duration) / dpi; // inches/s, + right
         var vy = (float)(-sumY / duration) / dpi; // inches/s, + up
         var speed = MathF.Sqrt((vx * vx) + (vy * vy));
@@ -189,9 +220,10 @@ public sealed class MouseStickProcessor
         return new MouseStickResult(StickPosition.Create(targetX, targetY), requested, saturated, speed);
     }
 
-    private void Push(double time, int dx, int dy)
+    private void Push(double time, int dx, int dy, double dt)
     {
         _times[_head] = time;
+        _dts[_head] = dt;
         _dx[_head] = dx;
         _dy[_head] = dy;
         _head = (_head + 1) % Capacity;

@@ -103,19 +103,42 @@ public class MouseStickProcessorTests
     }
 
     [Fact]
-    public void Returns_to_center_after_one_window_without_motion()
+    public void Returns_to_center_within_50ms_without_motion()
     {
         var processor = new MouseStickProcessor();
         var t = 0.004;
         processor.Process(20, 0, t, 0.004, P, ResponseCurve.Linear);
         MouseStickResult r = default;
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 14; i++)
         {
             t += 0.004;
             r = processor.Process(0, 0, t, 0.004, P, ResponseCurve.Linear);
         }
 
         Assert.Equal(0f, r.Stick.Magnitude);
+    }
+
+    /// <summary>
+    /// Regression (owner report "the camera moves in jerks"): slow hand movement delivers a count only
+    /// every few ticks. The output must stay steady instead of flickering between 0 and the anti-deadzone.
+    /// </summary>
+    [Fact]
+    public void Slow_movement_does_not_flicker_to_zero()
+    {
+        var processor = new MouseStickProcessor();
+        var p = P with { AntiDeadzone = 0.19f };
+        var t = 0.0;
+        var outputs = new List<float>();
+        for (var i = 0; i < 250; i++)
+        {
+            t += 0.004;
+            var dx = i % 3 == 0 ? 1 : 0; // ~83 counts/s at 800 DPI ≈ 0.1 in/s
+            outputs.Add(processor.Process(dx, 0, t, 0.004, p, ResponseCurve.Linear).Stick.X);
+        }
+
+        var steady = outputs.Skip(25).ToList();
+        Assert.All(steady, x => Assert.True(x >= 0.19f, $"output dropped to {x}"));
+        Assert.True(steady.Max() - steady.Min() < 0.02f, $"output varies {steady.Min()}..{steady.Max()}");
     }
 
     [Fact]

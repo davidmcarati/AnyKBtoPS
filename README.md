@@ -14,7 +14,7 @@ Path B:  Physical DualSense ─────────────────�
 
 The physical controller never passes through AnyKBtoPS. It is not hidden, wrapped, filtered or opened exclusively. AnyKBtoPS only *watches* it, read-only, so that it can step aside the moment you pick it up.
 
-The app is game-independent. Game-specific behaviour lives in JSON profiles. The first built-in profile is a provisional **GTA VI** layout (7 layers: on foot, aiming, sniper, driving, mini-games, menu, fine analog control).
+The app is game-independent. Game-specific behaviour lives in JSON profiles. The first built-in profile is **GTA VI**: the game's default PS5 scheme (per community guides) on familiar PC keys. Shift = run (L3), Space = jump, E = interact (△), C = crouch (○), F = melee (□), Q = cover (R1), Tab = weapon wheel (L1), CapsLock = Focus (L3+R3), M = map. It has 7 layers: on foot, aiming, sniper, driving, mini-games, menu, fine analog control.
 
 ## Features
 
@@ -27,7 +27,7 @@ The app is game-independent. Game-specific behaviour lives in JSON profiles. The
   - **reset**
   - walk modifier
   - ramped steering
-- **Layers**: base plus hold, toggle and hotkey-selected layers, with inheritance and per-layer mouse settings. One key can press several buttons, e.g. `E` → L3 + R3 for the GTA special ability.
+- **Layers**: base plus hold, toggle and hotkey-selected layers, with inheritance and per-layer mouse settings. One key can press several buttons, e.g. `CapsLock` → L3 + R3 for Focus in GTA VI.
 - **Coexistence with the DualSense**: Chiaki-ng merges both pads. AnyKBtoPS watches the DualSense read-only, with drift thresholds and hysteresis. When you use it, all virtual input is released, including persistent trigger values. Keyboard and mouse resume on your next deliberate key press or mouse movement.
 - **Safety**:
   - capture is never started automatically, and works only while the Chiaki window has focus (global capture must be chosen explicitly)

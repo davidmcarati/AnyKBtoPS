@@ -272,7 +272,7 @@ public class MappingEngineTests
         }
 
         Assert.True(last.X > 0.3f);
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 14; i++)
         {
             last = Eval(engine, f.Next()).RightStick;
         }
