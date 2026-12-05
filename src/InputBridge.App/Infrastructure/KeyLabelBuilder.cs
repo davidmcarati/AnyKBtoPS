@@ -10,23 +10,26 @@ namespace InputBridge.App.Infrastructure;
 /// </summary>
 public static class KeyLabelBuilder
 {
+    /// <summary>
+    /// Keys that press several buttons at once (e.g. CapsLock → L3 + R3), as ready-to-draw texts
+    /// such as "L3+R3: Caps". Those keys are left out of the per-button labels.
+    /// </summary>
+    public static IReadOnlyList<string> Combos(Profile profile, int layerIndex)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return [.. EffectiveBindings(profile, layerIndex)
+            .Select(group => (Key: group.Key, Actions: ComboActions(group.Value)))
+            .Where(c => c.Actions.Count >= 2)
+            .Select(c => $"{string.Join("+", c.Actions.Select(ActionName))}{(IsBothSticks(c.Actions) ? " (both sticks)" : string.Empty)}: {Abbreviate(c.Key)}")];
+    }
+
     public static IReadOnlyDictionary<ControllerAction, string> Build(Profile profile, int layerIndex)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        var effective = EffectiveBindings(profile, layerIndex);
         layerIndex = Math.Clamp(layerIndex, 0, Math.Max(profile.Layers.Count - 1, 0));
-
-        // Effective bindings: for every input, the bindings of the highest layer (≤ layerIndex) that uses it.
-        var effective = new Dictionary<string, List<Binding>>(StringComparer.OrdinalIgnoreCase);
-        for (var li = 0; li <= layerIndex && li < profile.Layers.Count; li++)
-        {
-            foreach (var group in profile.Layers[li].Bindings.GroupBy(b => Normalize(b.Input)))
-            {
-                effective[group.Key] = [.. group];
-            }
-        }
-
         var byAction = new Dictionary<ControllerAction, List<string>>();
-        foreach (var binding in effective.Values.SelectMany(b => b))
+        foreach (var binding in effective.Values.Where(group => ComboActions(group).Count < 2).SelectMany(b => b))
         {
             var key = Abbreviate(binding.Input);
             var text = binding.Modifiers.Count > 0
@@ -72,6 +75,39 @@ public static class KeyLabelBuilder
         labels[ControllerAction.RightStickUp] = StickLabel(byAction, ControllerAction.RightStickUp, MouseTargetFor(profile, layerIndex) == MouseTarget.RightStick);
         return labels;
     }
+
+    /// <summary>For every input, the bindings of the highest layer (≤ layerIndex) that uses it.</summary>
+    private static Dictionary<string, List<Binding>> EffectiveBindings(Profile profile, int layerIndex)
+    {
+        layerIndex = Math.Clamp(layerIndex, 0, Math.Max(profile.Layers.Count - 1, 0));
+        var effective = new Dictionary<string, List<Binding>>(StringComparer.OrdinalIgnoreCase);
+        for (var li = 0; li <= layerIndex && li < profile.Layers.Count; li++)
+        {
+            foreach (var group in profile.Layers[li].Bindings.GroupBy(b => Normalize(b.Input)))
+            {
+                effective[group.Key] = [.. group];
+            }
+        }
+
+        return effective;
+    }
+
+    /// <summary>Distinct buttons pressed together by the plain (no modifier, fixed) bindings of one key.</summary>
+    private static List<ControllerAction> ComboActions(List<Binding> bindings) =>
+        [.. bindings.Where(b => b.Modifiers.Count == 0 && b.Mode == AnalogMode.Fixed).Select(b => b.Action).Distinct().Order()];
+
+    private static bool IsBothSticks(List<ControllerAction> actions) =>
+        actions.Count == 2 && actions.Contains(ControllerAction.L3) && actions.Contains(ControllerAction.R3);
+
+    private static string ActionName(ControllerAction a) => a switch
+    {
+        ControllerAction.TouchpadClick => "Touchpad",
+        ControllerAction.DPadUp => "D-pad↑",
+        ControllerAction.DPadDown => "D-pad↓",
+        ControllerAction.DPadLeft => "D-pad←",
+        ControllerAction.DPadRight => "D-pad→",
+        _ => a.ToString(),
+    };
 
     private static MouseTarget? MouseTargetFor(Profile profile, int layerIndex)
     {

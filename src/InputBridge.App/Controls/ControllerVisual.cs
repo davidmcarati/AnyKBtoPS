@@ -52,6 +52,19 @@ public sealed class ControllerVisual : FrameworkElement
     private readonly List<(ControllerAction Action, Rect Bounds)> _hit = [];
     private IReadOnlyDictionary<ControllerAction, string>? _keyLabels;
 
+    private IReadOnlyList<string>? _comboLabels;
+
+    /// <summary>Keys that press several buttons at once, drawn under the controller ("L3+R3: Caps").</summary>
+    public IReadOnlyList<string>? ComboLabels
+    {
+        get => _comboLabels;
+        set
+        {
+            _comboLabels = value;
+            InvalidateVisual();
+        }
+    }
+
     /// <summary>Key names drawn next to each control (null = no labels).</summary>
     public IReadOnlyDictionary<ControllerAction, string>? KeyLabels
     {
@@ -166,6 +179,14 @@ public sealed class ControllerVisual : FrameworkElement
         if (_keyLabels is { Count: > 0 } labels)
         {
             DrawKeyLabels(dc, labels, dpi);
+        }
+
+        if (_comboLabels is { Count: > 0 } combos)
+        {
+            for (var i = 0; i < combos.Count; i++)
+            {
+                DrawChip(dc, combos[i], new Point(280, 318 + (i * 22)), 0, dpi, ComboPen);
+            }
         }
 
         dc.Pop();
@@ -369,19 +390,26 @@ public sealed class ControllerVisual : FrameworkElement
                 continue;
             }
 
-            var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 10, Brushes.White, dpi);
-            var width = ft.Width + 10;
-            var height = ft.Height + 4;
-            var x = spot.Align switch
-            {
-                < 0 => spot.Anchor.X - width,
-                > 0 => spot.Anchor.X,
-                _ => spot.Anchor.X - (width / 2),
-            };
-            var rect = new Rect(x, spot.Anchor.Y - (height / 2), width, height);
-            dc.DrawRoundedRectangle(ChipBrush, ChipPen, rect, 5, 5);
-            dc.DrawText(ft, new Point(rect.X + 5, rect.Y + 2));
+            DrawChip(dc, text, spot.Anchor, spot.Align, dpi, ChipPen);
         }
+    }
+
+    private static readonly Pen ComboPen = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0xF5, 0xA5, 0x24)), 1.2));
+
+    private static void DrawChip(DrawingContext dc, string text, Point anchor, int align, double dpi, Pen border)
+    {
+        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 10, Brushes.White, dpi);
+        var width = ft.Width + 10;
+        var height = ft.Height + 4;
+        var x = align switch
+        {
+            < 0 => anchor.X - width,
+            > 0 => anchor.X,
+            _ => anchor.X - (width / 2),
+        };
+        var rect = new Rect(x, anchor.Y - (height / 2), width, height);
+        dc.DrawRoundedRectangle(ChipBrush, border, rect, 5, 5);
+        dc.DrawText(ft, new Point(rect.X + 5, rect.Y + 2));
     }
 
     private static void Text(DrawingContext dc, string text, Point center, double size, Brush brush, double dpi)

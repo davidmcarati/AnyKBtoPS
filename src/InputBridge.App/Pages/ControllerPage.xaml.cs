@@ -64,6 +64,7 @@ public partial class ControllerPage : UserControl, ILivePage, IProfileAware
 
         _lastLabelsKey = key;
         Pad.KeyLabels = KeyLabelBuilder.Build(_state.Working, index);
+        Pad.ComboLabels = KeyLabelBuilder.Combos(_state.Working, index);
     }
 
     private void UpdateWarnings()

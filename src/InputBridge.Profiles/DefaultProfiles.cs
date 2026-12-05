@@ -71,7 +71,7 @@ public static class DefaultProfiles
         {
             Name = "Aiming",
             HoldKey = "MouseRight",
-            Mouse = GtaMouse(multiplier: 0.6f),
+            Mouse = GtaMouse(multiplier: 0.6f, smoothing: 0.35f),
             Bindings =
             [
                 B("WheelUp", ControllerAction.DPadUp),       // scope zoom in
@@ -83,7 +83,7 @@ public static class DefaultProfiles
         {
             Name = "Sniper Aiming",
             SelectKey = "3",
-            Mouse = GtaMouse(multiplier: 0.35f, exponent: 1.4f),
+            Mouse = GtaMouse(multiplier: 0.35f, exponent: 1.4f, smoothing: 0.45f),
         };
 
         var driving = new MappingLayer
@@ -147,7 +147,7 @@ public static class DefaultProfiles
 
         var fine = new MappingLayer
         {
-            Name = "Fine Analog Control",
+            Name = "Fine Trigger",
             IsFineControl = true,
             Bindings =
             [
@@ -220,7 +220,7 @@ public static class DefaultProfiles
         {
             Name = "Aiming",
             HoldKey = "MouseRight",
-            Mouse = GtaMouse(multiplier: 0.6f),
+            Mouse = GtaMouse(multiplier: 0.6f, smoothing: 0.35f),
         };
 
         var driving = new MappingLayer
@@ -277,8 +277,9 @@ public static class DefaultProfiles
         };
     }
     /// <summary>Mouse settings tuned by the owner in the first PS5 test (full deflection ~2.2 in/s, anti-deadzone ~0.19).</summary>
-    private static MouseSettings GtaMouse(float multiplier = 1f, float exponent = 1.25f, float fullDeflection = 2.2f) => new()
+    private static MouseSettings GtaMouse(float multiplier = 1f, float exponent = 1.25f, float fullDeflection = 2.2f, float smoothing = 0f) => new()
     {
+        Smoothing = smoothing,
         FullDeflectionSpeed = fullDeflection,
         AntiDeadzone = 0.19f,
         Multiplier = multiplier,
@@ -324,7 +325,7 @@ public static class DefaultProfiles
                 },
                 new MappingLayer
                 {
-                    Name = "Fine Analog Control",
+                    Name = "Fine Trigger",
                     IsFineControl = true,
                     Bindings =
                     [

@@ -77,11 +77,13 @@ public partial class DashboardPage : UserControl, ILivePage, IProfileAware
             _viewedLayer = viewed;
             _labelsHash = hash;
             Pad.KeyLabels = KeyLabelBuilder.Build(P, viewed);
+            Pad.ComboLabels = KeyLabelBuilder.Combos(P, viewed);
             var layer = P.Layers[viewed];
             ControllerTitle.Text = $"KEYS IN MODE: {layer.Name.ToUpperInvariant()}" + (layer.SelectKey is { } k ? $"  (key {k})" : string.Empty);
         }
 
         SaturationBadge.Visibility = s.MouseSaturated ? Visibility.Visible : Visibility.Hidden;
+        UpdateFinePanel(s);
         UpdateDevices(s);
     }
 
@@ -183,7 +185,7 @@ public partial class DashboardPage : UserControl, ILivePage, IProfileAware
             var layer = P.Layers[li];
             if (layer.IsFineControl)
             {
-                AddChip(P.Hotkeys.FineControl, layer.Name, s => s.FineControl,
+                AddChip(P.Hotkeys.FineControl, "Fine trigger", s => s.FineControl,
                     click: () => _state.Engine.ToggleFineControl(),
                     rebind: key => P.Hotkeys.FineControl = key, hotkey: true);
             }
@@ -333,7 +335,7 @@ public partial class DashboardPage : UserControl, ILivePage, IProfileAware
 
     // ───────────────────────── mouse ─────────────────────────
 
-    private MouseSettings? BaseMouse => P.Layers.FirstOrDefault(l => l.Mouse is { Target: MouseTarget.RightStick })?.Mouse;
+    private MouseSettings? BaseMouse => P.Layers.FirstOrDefault(l => l.Mouse is { Target: MouseTarget.RightStick } && string.IsNullOrEmpty(l.HoldKey))?.Mouse;
 
     private MappingLayer? AimLayer => P.Layers.FirstOrDefault(l => string.Equals(l.HoldKey, "MouseRight", StringComparison.OrdinalIgnoreCase) && l.Mouse is not null);
 
@@ -352,6 +354,7 @@ public partial class DashboardPage : UserControl, ILivePage, IProfileAware
         }
 
         AimSlider.Value = AimLayer?.Mouse?.Multiplier ?? 1;
+        AimSmoothSlider.Value = AimLayer?.Mouse?.Smoothing ?? 0;
         SniperRow.Visibility = SniperLayer is null ? Visibility.Collapsed : Visibility.Visible;
         SniperSlider.Value = SniperLayer?.Mouse?.Multiplier ?? 1;
         _loading = false;
@@ -371,11 +374,13 @@ public partial class DashboardPage : UserControl, ILivePage, IProfileAware
 
         var newFull = (float)(10 / SpeedSlider.Value);
         var factor = newFull / Math.Max(baseMouse.FullDeflectionSpeed, 0.01f);
-        foreach (var mouse in P.Layers.Select(l => l.Mouse).OfType<MouseSettings>().Where(m => m.Target == MouseTarget.RightStick))
+        var aimLayers = new[] { AimLayer, SniperLayer }.OfType<MappingLayer>().ToList();
+        foreach (var layer in P.Layers.Where(l => l.Mouse is { Target: MouseTarget.RightStick }))
         {
+            var mouse = layer.Mouse!;
             mouse.FullDeflectionSpeed = Math.Clamp(mouse.FullDeflectionSpeed * factor, 0.2f, 99f);
             mouse.AntiDeadzone = (float)AdzSlider.Value;
-            mouse.Smoothing = (float)SmoothSlider.Value;
+            mouse.Smoothing = (float)(aimLayers.Contains(layer) ? AimSmoothSlider.Value : SmoothSlider.Value);
             mouse.InvertY = InvertBox.IsChecked == true;
         }
 
@@ -399,6 +404,45 @@ public partial class DashboardPage : UserControl, ILivePage, IProfileAware
         SniperValue.Text = SniperSlider.Value.ToString("0.00", CultureInfo.InvariantCulture);
         AdzValue.Text = AdzSlider.Value.ToString("0.00", CultureInfo.InvariantCulture);
         SmoothValue.Text = SmoothSlider.Value.ToString("0.00", CultureInfo.InvariantCulture);
+        AimSmoothValue.Text = AimSmoothSlider.Value.ToString("0.00", CultureInfo.InvariantCulture);
+    }
+
+    // ───────────────────────── fine trigger ─────────────────────────
+
+    private string? _fineHelpFor;
+
+    private void UpdateFinePanel(EngineSnapshot s)
+    {
+        FinePanel.Visibility = s.FineControl ? Visibility.Visible : Visibility.Collapsed;
+        if (!s.FineControl)
+        {
+            return;
+        }
+
+        FineValues.Text = $"R2 {s.Output.RightTrigger * 100:0}%    L2 {s.Output.LeftTrigger * 100:0}%";
+        var fine = P.Layers.FirstOrDefault(l => l.IsFineControl);
+        var key = fine is null ? string.Empty : ProfileJson.Serialize(P).GetHashCode(StringComparison.Ordinal).ToString(CultureInfo.InvariantCulture);
+        if (fine is null || key == _fineHelpFor)
+        {
+            return;
+        }
+
+        _fineHelpFor = key;
+        var lines = fine.Bindings.Select(b =>
+        {
+            var k = KeyLabelBuilder.Abbreviate(b.Input);
+            var trigger = b.Action.ToString();
+            return b.Mode switch
+            {
+                AnalogMode.Incremental => $"{k}: {trigger} {(b.Step >= 0 ? "+" : "−")}{Math.Abs(b.Step) * 100:0}% (stays)",
+                AnalogMode.Reset => $"{k}: release {trigger}",
+                AnalogMode.Toggle => $"{k}: {trigger} steps {string.Join("/", b.ToggleValues.Select(v => $"{v * 100:0}"))}%",
+                AnalogMode.Progressive => $"{k}: hold, {trigger} rises",
+                _ => $"{k} (hold): {trigger} {b.Value * 100:0}%",
+            };
+        });
+        FineHelp.Text = "Presses a trigger exactly as hard as you want, e.g. for mini-games or gentle throttle.\n" +
+            string.Join("\n", lines) + $"\n{P.Hotkeys.FineControl} again: turn off (values reset).";
     }
 
     // ───────────────────────── devices ─────────────────────────

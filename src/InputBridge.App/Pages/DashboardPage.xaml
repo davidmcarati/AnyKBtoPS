@@ -4,7 +4,13 @@
              xmlns:c="clr-namespace:InputBridge.App.Controls">
   <UserControl.Resources>
     <Style x:Key="Row" TargetType="DockPanel">
-      <Setter Property="Margin" Value="0,0,0,10" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style x:Key="Help" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,0,0,12" />
     </Style>
   </UserControl.Resources>
   <StackPanel Margin="0,4,12,16">
@@ -50,6 +56,13 @@
 
       <!-- Sensitivity -->
       <StackPanel Grid.Column="1">
+        <Border x:Name="FinePanel" Style="{StaticResource Card}" BorderBrush="{StaticResource Accent}" BorderThickness="2" Visibility="Collapsed">
+          <StackPanel>
+            <TextBlock x:Name="FineTitle" Text="FINE TRIGGER IS ON" Style="{StaticResource CardTitle}" Foreground="{StaticResource Accent}" />
+            <TextBlock x:Name="FineValues" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBlock x:Name="FineHelp" TextWrapping="Wrap" LineHeight="20" />
+          </StackPanel>
+        </Border>
         <Border Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Text="MOUSE FOR THIS GAME" Style="{StaticResource CardTitle}" />
@@ -58,11 +71,18 @@
               <TextBlock x:Name="SpeedValue" Width="34" DockPanel.Dock="Right" />
               <Slider x:Name="SpeedSlider" Minimum="1" Maximum="20" SmallChange="0.1" ValueChanged="OnSensitivity" ToolTip="Higher = the stick reaches full deflection with a slower hand movement" />
             </DockPanel>
+            <TextBlock Style="{StaticResource Help}" Text="How fast the camera turns for the same hand movement. If the red &quot;maximum speed&quot; badge shows up often, raise the camera sensitivity in the game itself." />
             <DockPanel Style="{StaticResource Row}">
               <TextBlock Text="Aiming (RMB)" Style="{StaticResource Label}" Width="120" />
               <TextBlock x:Name="AimValue" Width="34" DockPanel.Dock="Right" />
               <Slider x:Name="AimSlider" Minimum="0.1" Maximum="1.5" ValueChanged="OnSensitivity" ToolTip="Speed while aiming, relative to normal" />
             </DockPanel>
+            <DockPanel Style="{StaticResource Row}">
+              <TextBlock Text="Aim smoothing" Style="{StaticResource Label}" Width="120" />
+              <TextBlock x:Name="AimSmoothValue" Width="34" DockPanel.Dock="Right" />
+              <Slider x:Name="AimSmoothSlider" Minimum="0" Maximum="0.8" ValueChanged="OnSensitivity" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Help}" Text="While you hold the right mouse button (pistol, rifle, sniper): speed relative to normal, and extra smoothing for a steadier aim. Start with 0.6 speed and 0.35 smoothing." />
             <DockPanel x:Name="SniperRow" Style="{StaticResource Row}">
               <TextBlock Text="Sniper" Style="{StaticResource Label}" Width="120" />
               <TextBlock x:Name="SniperValue" Width="34" DockPanel.Dock="Right" />
@@ -73,11 +93,13 @@
               <TextBlock x:Name="AdzValue" Width="34" DockPanel.Dock="Right" />
               <Slider x:Name="AdzSlider" Minimum="0" Maximum="0.45" ValueChanged="OnSensitivity" ToolTip="Anti-deadzone: makes tiny mouse movements reach past the game's own stick deadzone" />
             </DockPanel>
+            <TextBlock Style="{StaticResource Help}" Text="Games ignore small stick movements (deadzone). This gives every mouse movement a minimum push so small corrections still turn the camera. Too high: aim jumps when you start or stop. Too low: tiny corrections do nothing." />
             <DockPanel Style="{StaticResource Row}">
               <TextBlock Text="Smoothing" Style="{StaticResource Label}" Width="120" />
               <TextBlock x:Name="SmoothValue" Width="34" DockPanel.Dock="Right" />
               <Slider x:Name="SmoothSlider" Minimum="0" Maximum="0.8" ValueChanged="OnSensitivity" ToolTip="Softens jerky movement at the cost of a little delay" />
             </DockPanel>
+            <TextBlock Style="{StaticResource Help}" Text="Averages mouse movement for normal camera control. Removes jitter, adds a few milliseconds of delay." />
             <CheckBox x:Name="InvertBox" Content="Invert vertical look" Click="OnSensitivityClick" Margin="0,0,0,8" />
             <Border x:Name="SaturationBadge" CornerRadius="6" Padding="8,4" Background="{StaticResource Bad}" Visibility="Hidden" HorizontalAlignment="Left">
               <TextBlock Text="Turning at the game's maximum speed" Foreground="White" FontSize="12" />

@@ -31,8 +31,16 @@ public sealed class ProfileTests : IDisposable
     {
         var names = DefaultProfiles.GtaSix().Layers.Select(l => l.Name).ToList();
         Assert.Equal(
-            ["On Foot", "Aiming", "Sniper Aiming", "Driving", "Mini-Games", "Menu Navigation", "Fine Analog Control"],
+            ["On Foot", "Aiming", "Sniper Aiming", "Driving", "Mini-Games", "Menu Navigation", "Fine Trigger"],
             names);
+    }
+
+    [Fact]
+    public void Focus_combo_is_shown_as_one_label()
+    {
+        // CapsLock presses L3 and R3 together; both are plain fixed bindings on one key.
+        var bindings = DefaultProfiles.GtaSix().Layers[0].Bindings.Where(b => b.Input == "CapsLock").Select(b => b.Action).Order().ToList();
+        Assert.Equal([ControllerAction.L3, ControllerAction.R3], bindings);
     }
 
     [Fact]
