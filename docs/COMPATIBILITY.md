@@ -4,11 +4,11 @@ Compatibility is claimed **only** from recorded hardware tests (spec §18). Bein
 
 ## Tested configurations
 
-*None yet.* Phase 0 hardware tests have not been run. Results go here once [PHASE0-TEST-PLAN.md](PHASE0-TEST-PLAN.md) has been completed.
+Results from [PHASE0-TEST-PLAN.md](PHASE0-TEST-PLAN.md). Only what the owner actually observed is listed.
 
 | Date | Windows | ViGEmBus | Chiaki-ng | SmoovPlay | DualSense link | Virtual type | Result | Notes |
 |---|---|---|---|---|---|---|---|---|
-| | | | | | | | | |
+| 2026-12-05 | Windows 11 (10.0.26300) | 1.22.0 (driver 1.21.442.0) | 1.10.1 (unmodified) | not tested | Bluetooth (not used in this run) | DualShock 4 | **Keyboard/mouse → PS5: pass.** Astro's Playroom: WASD movement, mouse camera and buttons work, latency feels low. Camera turns slowly at the default settings (expected, see CALIBRATION.md). | DualSense haptics, adaptive triggers and gyro next to the virtual pad: **not reported yet** |
 
 ## Driver installer verification
 
