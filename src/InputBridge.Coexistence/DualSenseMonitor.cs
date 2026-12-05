@@ -6,7 +6,13 @@ using static InputBridge.Coexistence.Native.NativeMethods;
 namespace InputBridge.Coexistence;
 
 /// <summary>Live view of one physical DualSense.</summary>
-public sealed record PhysicalPadStatus(string Model, ControllerOrigin Origin, PadState State, bool Active, long Reports);
+/// <param name="Model">Model name.</param>
+/// <param name="Origin">USB or Bluetooth.</param>
+/// <param name="State">Latest decoded input.</param>
+/// <param name="Active">Deliberate use detected right now.</param>
+/// <param name="Reports">Reports received so far.</param>
+/// <param name="Receiving">Reports arrived in the last 1.5 s. A paired Bluetooth pad that is switched off stays listed by Windows but sends nothing.</param>
+public sealed record PhysicalPadStatus(string Model, ControllerOrigin Origin, PadState State, bool Active, long Reports, bool Receiving);
 
 /// <summary>
 /// Non-exclusive, read-only monitoring of physical DualSense / DualSense Edge controllers
@@ -69,7 +75,14 @@ public sealed class DualSenseMonitor : IDisposable
         {
             lock (_gate)
             {
-                return [.. _readers.Values.Select(r => new PhysicalPadStatus(r.Info.Model, r.Info.Origin, r.State, r.Detector.IsActive, Interlocked.Read(ref r.Reports)))];
+                var now = Stopwatch.GetTimestamp();
+                return [.. _readers.Values.Select(r => new PhysicalPadStatus(
+                    r.Info.Model,
+                    r.Info.Origin,
+                    r.State,
+                    r.Detector.IsActive,
+                    Interlocked.Read(ref r.Reports),
+                    now - Interlocked.Read(ref r.LastReportTimestamp) < Stopwatch.Frequency * 3 / 2))];
             }
         }
     }
@@ -92,6 +105,43 @@ public sealed class DualSenseMonitor : IDisposable
                 CloseAllLocked();
             }
         }
+    }
+
+    /// <summary>
+    /// Diagnostic: reads up to <paramref name="count"/> raw input reports from one physical pad
+    /// (same shared, read-only access as monitoring). Used by the probe's --dump-dualsense.
+    /// </summary>
+    public static IReadOnlyList<byte[]> ReadRawReports(GameControllerInfo info, int count, TimeSpan timeout)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        using var handle = CreateFile(info.DevicePath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, 0);
+        if (handle.IsInvalid)
+        {
+            return [];
+        }
+
+        using var stream = new FileStream(handle, FileAccess.Read, 0, isAsync: true);
+        using var cts = new CancellationTokenSource(timeout);
+        var reports = new List<byte[]>();
+        var buffer = new byte[Math.Max(info.InputReportLength, 64)];
+        try
+        {
+            while (reports.Count < count)
+            {
+                var read = stream.ReadAsync(buffer, cts.Token).AsTask().GetAwaiter().GetResult();
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                reports.Add(buffer[..read]);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        return reports;
     }
 
     public void Dispose()
@@ -195,6 +245,8 @@ public sealed class DualSenseMonitor : IDisposable
 
         public long Reports;
 
+        public long LastReportTimestamp;
+
         public volatile bool Finished;
 
         public GameControllerInfo Info { get; } = info;
@@ -236,6 +288,7 @@ public sealed class DualSenseMonitor : IDisposable
                     {
                         State = state;
                         Interlocked.Increment(ref Reports);
+                        Interlocked.Exchange(ref LastReportTimestamp, Stopwatch.GetTimestamp());
                         if (Detector.Update(state))
                         {
                             owner.OnActive();

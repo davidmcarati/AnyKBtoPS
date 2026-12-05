@@ -13,6 +13,38 @@ using InputBridge.PoC;
 var useX360 = args.Contains("--x360", StringComparer.OrdinalIgnoreCase);
 var listOnly = args.Contains("--list", StringComparer.OrdinalIgnoreCase);
 
+// Diagnostic: print raw DualSense input reports (controller data only, nothing from the keyboard).
+if (args.Contains("--dump-dualsense", StringComparer.OrdinalIgnoreCase))
+{
+    foreach (var pad in HidControllerEnumerator.Enumerate().Where(c => c.IsDualSense && !c.IsVirtual))
+    {
+        Console.WriteLine($"{pad} report length {pad.InputReportLength}");
+        var seconds = args.Select(a => int.TryParse(a, out var n) ? n : 0).FirstOrDefault(n => n > 0, 12);
+        var reports = DualSenseMonitor.ReadRawReports(pad, 100_000, TimeSpan.FromSeconds(seconds));
+        Console.WriteLine($"  {reports.Count} reports in {seconds} s; showing reports whose first 12 bytes changed:");
+        byte[]? previous = null;
+        var shown = 0;
+        foreach (var report in reports)
+        {
+            if (previous is not null && report.AsSpan(0, Math.Min(12, report.Length)).SequenceEqual(previous.AsSpan(0, Math.Min(12, previous.Length))))
+            {
+                continue;
+            }
+
+            previous = report;
+            if (++shown > 60)
+            {
+                break;
+            }
+
+            DualSenseReportParser.TryParse(report, pad.Origin == ControllerOrigin.Bluetooth, out var state);
+            Console.WriteLine($"  len {report.Length,3}  {Convert.ToHexString(report.AsSpan(0, Math.Min(16, report.Length)))}  buttons=0x{state.Buttons:X4} hat={state.Hat} L=({state.LeftX:0.00},{state.LeftY:0.00}) R=({state.RightX:0.00},{state.RightY:0.00}) L2={state.L2:0.00} R2={state.R2:0.00}");
+        }
+    }
+
+    return 0;
+}
+
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 Console.WriteLine("AnyKBtoPS Phase 0 probe - virtual controller coexistence test");
 Console.WriteLine("Offline. Does not capture keyboard/mouse, does not touch physical controllers.");

@@ -53,7 +53,9 @@ public static class DualSenseReportParser
                 state = Decode(report[1], report[2], report[3], report[4], report[5], report[6], report[8], report[9], report[10]);
                 return true;
             case 0x01 when bluetooth:
-                state = Decode(report[1], report[2], report[3], report[4], report[8], report[9], report[5], report[6], report[7]);
+                // Byte 7 = PS (bit 0) + touchpad (bit 1) + a report counter in bits 2..7.
+                // Only the two low bits are buttons (regression: the counter showed up as "mute").
+                state = Decode(report[1], report[2], report[3], report[4], report[8], report[9], report[5], report[6], (byte)(report[7] & 0x03));
                 return true;
             default:
                 return false;

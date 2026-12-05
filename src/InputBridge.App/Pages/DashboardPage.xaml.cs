@@ -58,8 +58,14 @@ public partial class DashboardPage : UserControl, ILivePage, IProfileAware
             ? $"ViGEmBus driver {s.Backend.DriverVersion ?? "?"}"
             : $"{s.Backend.Message}";
 
-        var pads = s.PhysicalPads;
-        if (pads.Count == 0)
+        var pads = s.PhysicalPads.Where(p => p.Receiving).ToList();
+        if (pads.Count == 0 && s.PhysicalPads.Count > 0)
+        {
+            PhysicalText.Text = "Paired, no data";
+            PhysicalText.Foreground = (Brush)FindResource("Muted");
+            PhysicalDetail.Text = "Windows knows the DualSense but it sends nothing. Is it switched off? Press the PS button.";
+        }
+        else if (pads.Count == 0)
         {
             PhysicalText.Text = "Not detected";
             PhysicalText.Foreground = (Brush)FindResource("Muted");

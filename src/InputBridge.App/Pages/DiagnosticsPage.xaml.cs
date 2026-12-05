@@ -77,7 +77,7 @@ public partial class DiagnosticsPage : UserControl, ILivePage
         foreach (var pad in pads)
         {
             var st = pad.State;
-            coex += $"\n{pad.Model} ({pad.Origin}){(pad.Active ? "  ACTIVE" : string.Empty)}\n" +
+            coex += $"\n{pad.Model} ({pad.Origin}){(pad.Receiving ? string.Empty : "  NO DATA (off?)")}{(pad.Active ? "  ACTIVE" : string.Empty)}\n" +
                     $"  L ({st.LeftX,5:0.00},{st.LeftY,5:0.00})  R ({st.RightX,5:0.00},{st.RightY,5:0.00})\n" +
                     $"  L2 {st.L2 * 100,3:0}%  R2 {st.R2 * 100,3:0}%  buttons 0x{st.Buttons:X4}  reports {pad.Reports}";
         }

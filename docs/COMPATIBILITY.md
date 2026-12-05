@@ -23,7 +23,9 @@ Compatibility is claimed **only** from recorded hardware tests (spec §18). Bein
 | 2026-12-05 | Build and 64 unit tests on Windows 11 (10.0.26300), .NET SDK 10.0.401 | Pass |
 | 2026-12-05 | ViGEmBus 1.22.0 installed (installer exit 0, service `ViGEmBus` running, driver file version 1.21.442.0) | Pass. The probe and the app report `Available`. |
 | 2026-12-05 | App starts, creates a virtual DS4. Windows lists it as `DualShock 4 (v1) [054C:05C4]` and the app classifies it as **virtual** by PnP ancestry | Pass (no Chiaki-ng / PS5 / DualSense involved yet) |
-| 2026-12-05 | Unit tests (141) | Pass |
+| 2026-12-05 | Unit tests (146) | Pass |
+| 2026-12-05 | DualSense over Bluetooth (simple mode, report 0x01, ~626 reports/s) next to the virtual DS4: both listed by Windows at the same time | Pass |
+| 2026-12-05 | Hardware test step 1 (first attempt): the idle DualSense looked "in use" because the report counter was parsed as the mute button, so the virtual pad was held neutral | **Fail → fixed** (PR-8), regression test from captured bytes |
 | 2026-12-05 | App killed with `Stop-Process -Force` (crash simulation, P0-14c) while the virtual DS4 was connected | Pass: ViGEmBus removed the virtual DS4 by itself (gone from the HID list 2 s later). DualSense not connected during this test. |
 | 2026-12-05 | `AnyKBtoPS.Probe --list` without ViGEmBus installed | Reports `DriverMissing` with the official link and exits with code 2. HID listing works (one non-Sony HID gamepad collection found and shown as physical/USB). |
 

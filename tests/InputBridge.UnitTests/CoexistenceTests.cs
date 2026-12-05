@@ -76,6 +76,33 @@ public class DualSenseParserTests
         Assert.Equal(1f, s.L2, 3);
     }
 
+    /// <summary>
+    /// Regression: real idle reports from a Bluetooth DualSense in simple mode. Byte 7 carries a
+    /// counter in bits 2..7; it must never be read as a button (it made the pad look "in use").
+    /// </summary>
+    [Theory]
+    [InlineData("01818482820800200000000100B5FA45")]
+    [InlineData("01818482820800240000000100B5FA45")]
+    [InlineData("018184828208003C0000000100B5FA45")]
+    [InlineData("01818482820800FC0000000100B5FA45")]
+    public void Bluetooth_simple_counter_is_not_a_button(string hex)
+    {
+        var report = new byte[78];
+        Convert.FromHexString(hex).CopyTo(report, 0);
+        Assert.True(DualSenseReportParser.TryParse(report, bluetooth: true, out var s));
+        Assert.Equal(0u, s.Buttons);
+        Assert.False(new PhysicalActivityDetector(0.35f, 0.15f).Update(s));
+    }
+
+    [Fact]
+    public void Bluetooth_simple_ps_and_touchpad_still_count()
+    {
+        var report = new byte[78];
+        Convert.FromHexString("01818482820800270000").CopyTo(report, 0); // counter 0x24 + PS + touchpad
+        Assert.True(DualSenseReportParser.TryParse(report, bluetooth: true, out var s));
+        Assert.Equal((1u << 12) | (1u << 13), s.Buttons);
+    }
+
     [Fact]
     public void Unknown_or_short_reports_are_ignored()
     {
