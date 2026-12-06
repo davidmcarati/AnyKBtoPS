@@ -61,6 +61,14 @@ The touchpad **click** is supported, because the DS4 has a touchpad button too. 
 dotnet run --project src/InputBridge.App -c Release
 ```
 
+   Or install it for your user, with Desktop and Start menu shortcuts (no admin rights, nothing added to Windows startup):
+
+```powershell
+.\scripts\Install-AnyKBtoPS.ps1 -Launch
+```
+
+   This publishes to `%LOCALAPPDATA%\Programs\AnyKBtoPS`. Run it again after pulling changes to update; your profiles in its `data\` folder are kept. To uninstall, delete that folder and the two shortcuts.
+
 4. Start Chiaki-ng (1.10.0 or newer), connect to the console, focus its window and press **F8**.
 
 Profiles and settings are stored in `data\` next to the executable (portable). If that folder is not writable, they go to `%LOCALAPPDATA%\AnyKBtoPS`.
