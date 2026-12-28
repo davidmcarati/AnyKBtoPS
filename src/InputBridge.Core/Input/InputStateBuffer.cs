@@ -5,11 +5,17 @@ namespace InputBridge.Core.Input;
 /// <summary>
 /// Lock-free hand-off of keyboard/mouse state from the input thread (single writer) to the
 /// update loop (single reader). Keys are level state; mouse motion and wheel are accumulated
-/// and consumed exactly once by <see cref="ReadInto"/>. Nothing is ever logged or persisted.
+/// and consumed exactly once by <see cref="ReadInto"/>. A tap that starts and ends between two
+/// reads is latched, so it is never lost. Nothing is ever logged or persisted.
 /// </summary>
 public sealed class InputStateBuffer
 {
     private readonly ulong[] _pressOrder = new ulong[InputKey.CodeSpace];
+    private readonly ulong[] _pendingPress = new ulong[InputKey.CodeSpace]; // set by a press, cleared by the reader
+    private readonly ulong[] _shownOrder = new ulong[InputKey.CodeSpace];   // reader only
+    private readonly double[] _shownUntil = new double[InputKey.CodeSpace]; // reader only
+    private int _releaseGeneration;
+    private int _seenGeneration;
     private ulong _sequence;
     private long _mouseDx;
     private long _mouseDy;
@@ -20,6 +26,12 @@ public sealed class InputStateBuffer
 
     /// <summary>Windows reports 120 units per wheel notch.</summary>
     public const int WheelDelta = 120;
+
+    /// <summary>
+    /// A press stays visible at least this long: a little more than one frame of a 60 fps game.
+    /// Normal key presses last longer, so only very short taps are stretched.
+    /// </summary>
+    public const double MinimumPressSeconds = 0.020;
 
     /// <summary>Total raw events received (for rate statistics).</summary>
     public long TotalEvents => Interlocked.Read(ref _events);
@@ -37,7 +49,9 @@ public sealed class InputStateBuffer
         MarkEvent();
         if (Volatile.Read(ref _pressOrder[key.Code]) == 0)
         {
-            Volatile.Write(ref _pressOrder[key.Code], ++_sequence);
+            var order = ++_sequence;
+            Volatile.Write(ref _pressOrder[key.Code], order);
+            Volatile.Write(ref _pendingPress[key.Code], order);
             Interlocked.Exchange(ref _lastKeyPressTimestamp, Stopwatch.GetTimestamp());
         }
     }
@@ -77,7 +91,11 @@ public sealed class InputStateBuffer
         for (var i = 0; i < _pressOrder.Length; i++)
         {
             Volatile.Write(ref _pressOrder[i], 0UL);
+            Volatile.Write(ref _pendingPress[i], 0UL);
         }
+
+        // The reader drops its stretched taps too: a release is never delayed.
+        Interlocked.Increment(ref _releaseGeneration);
 
         Interlocked.Exchange(ref _mouseDx, 0);
         Interlocked.Exchange(ref _mouseDy, 0);
@@ -87,15 +105,50 @@ public sealed class InputStateBuffer
 
     /// <summary>
     /// Copies key state and consumes accumulated motion into <paramref name="frame"/>.
+    /// <see cref="InputFrame.Time"/> must already be set; it times <see cref="MinimumPressSeconds"/>.
     /// Returns the timestamp of the oldest event consumed (0 if none) for latency measurement.
     /// </summary>
     public long ReadInto(InputFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
         var table = frame.PressOrderTable;
+        var generation = Volatile.Read(ref _releaseGeneration);
+        if (generation != _seenGeneration)
+        {
+            _seenGeneration = generation;
+            Array.Clear(_shownOrder);
+        }
+
         for (var i = 0; i < _pressOrder.Length; i++)
         {
-            table[i] = Volatile.Read(ref _pressOrder[i]);
+            var order = Volatile.Read(ref _pressOrder[i]);
+            if (Volatile.Read(ref _pendingPress[i]) != 0)
+            {
+                var pending = Interlocked.Exchange(ref _pendingPress[i], 0UL);
+                order = order != 0 ? order : pending;
+            }
+
+            if (order != 0)
+            {
+                if (order != _shownOrder[i])
+                {
+                    _shownOrder[i] = order;
+                    _shownUntil[i] = frame.Time + MinimumPressSeconds;
+                }
+            }
+            else if (_shownOrder[i] != 0)
+            {
+                if (frame.Time < _shownUntil[i])
+                {
+                    order = _shownOrder[i];
+                }
+                else
+                {
+                    _shownOrder[i] = 0;
+                }
+            }
+
+            table[i] = order;
         }
 
         frame.MouseDx = (int)Math.Clamp(Interlocked.Exchange(ref _mouseDx, 0), int.MinValue, int.MaxValue);

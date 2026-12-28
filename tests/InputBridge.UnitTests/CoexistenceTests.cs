@@ -197,6 +197,65 @@ public class InputStateBufferTests
     }
 
     [Fact]
+    public void Tap_shorter_than_one_tick_is_not_lost()
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame { Time = 1.0 };
+        var key = KeyNames.Parse("V");
+        buffer.KeyDown(key);
+        buffer.KeyUp(key); // pressed and released before the loop looked
+
+        buffer.ReadInto(frame);
+        Assert.True(frame.IsDown(key));
+
+        frame.Time = 1.0 + (InputStateBuffer.MinimumPressSeconds / 2);
+        buffer.ReadInto(frame);
+        Assert.True(frame.IsDown(key));
+
+        frame.Time = 1.0 + (InputStateBuffer.MinimumPressSeconds * 1.5);
+        buffer.ReadInto(frame);
+        Assert.False(frame.IsDown(key));
+    }
+
+    [Fact]
+    public void Normal_press_is_released_without_delay()
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame { Time = 1.0 };
+        var key = KeyNames.Parse("V");
+        buffer.KeyDown(key);
+        buffer.ReadInto(frame);
+        frame.Time = 1.05;
+        buffer.ReadInto(frame);
+        Assert.True(frame.IsDown(key));
+
+        buffer.KeyUp(key);
+        frame.Time = 1.054;
+        buffer.ReadInto(frame);
+        Assert.False(frame.IsDown(key));
+    }
+
+    [Fact]
+    public void Release_all_drops_a_stretched_tap_immediately()
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame { Time = 1.0 };
+        var shown = KeyNames.Parse("V");
+        var pending = KeyNames.Parse("B");
+        buffer.KeyDown(shown);
+        buffer.KeyUp(shown);
+        buffer.ReadInto(frame);
+        Assert.True(frame.IsDown(shown));
+
+        buffer.KeyDown(pending);
+        buffer.KeyUp(pending);
+        buffer.ReleaseAll();
+        frame.Time = 1.004;
+        buffer.ReadInto(frame);
+        Assert.False(frame.AnyKeyDown);
+    }
+
+    [Fact]
     public void Generic_modifier_matches_either_side()
     {
         var frame = new InputFrame();

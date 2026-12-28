@@ -129,7 +129,7 @@ Conditions:
 *Accepted, 2026-12-05.* Raw Input gives unaccelerated mouse deltas (spec §6). Keys and mouse buttons come from `WH_KEYBOARD_LL` / `WH_MOUSE_LL`, because the hooks are needed anyway to keep mapped input away from Chiaki-ng's own keyboard and mouse-touch controls (spec §11). The rules:
 - hooks are installed only while capture is armed and removed on disarm, emergency release, session lock and suspend
 - the callbacks only update a lock-free key table and decide pass/block
-- injected input is ignored
+- injected input is ignored, except keyboard input when the profile opts in (ADR-012)
 - the Windows key is never blocked
 - a key-up is blocked only if its key-down was blocked, so other apps never see a stuck key
 - hotkeys are detected inside the hook while armed (otherwise `RegisterHotKey`), so they work even while other keys are suppressed
@@ -147,3 +147,10 @@ The DualSense is read through a shared GENERIC_READ handle (each HID reader gets
 
 ### ADR-011: WPF Fluent theme, no UI packages
 *Accepted, 2026-12-05.* The UI uses WPF's built-in `ThemeMode="Dark"` (Fluent; the API is marked experimental, so WPF0001 is suppressed) and two custom-drawn controls (`ControllerVisual`, `CurveVisual`). No MVVM or UI toolkit packages are used. The tray icon uses WinForms' `NotifyIcon` from the shared framework.
+
+### ADR-012: injected keyboard input is opt-in, short taps are stretched
+*Accepted, 2026-12-29* ([issue 1](https://github.com/davidmcarati/AnyKBtoPS/issues/1)). AutoHotkey, on-screen keyboards and assistive tools send keys with `SendInput`, which the hook ignored without exception.
+- `CaptureSettings.AcceptInjectedKeyboard` (per profile, **off by default**) lets them through. The cost is that any program running as the user can then press controller buttons while capture is effective. Injected mouse input stays ignored.
+- Turning the option off releases all keys, because the key-up of an injected key would no longer be seen.
+- `VK_PACKET` events (text, not keys) are not mapped. They carry a character instead of a key, and mapping characters would need a second binding model.
+- `InputStateBuffer` latches every press until the update loop has seen it and keeps it visible for at least 20 ms, a little more than one 60 fps frame. Emergency release and disarm are not delayed by this.

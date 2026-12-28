@@ -30,6 +30,7 @@ public sealed record CaptureOptions(
     IReadOnlyList<string> TargetProcesses,
     bool Suppress,
     bool LockCursor,
+    bool AcceptInjectedKeyboard,
     Hotkey ToggleCapture,
     Hotkey EmergencyRelease,
     Hotkey? NextLayer,
@@ -47,6 +48,7 @@ public sealed record CaptureOptions(
             [.. profile.Capture.TargetProcesses.Select(p => p.Trim().ToLowerInvariant()).Where(p => p.Length > 0)],
             profile.Capture.SuppressInput,
             profile.Capture.LockCursor,
+            profile.Capture.AcceptInjectedKeyboard,
             toggle,
             emergency,
             next,
@@ -91,6 +93,7 @@ public sealed unsafe class InputCaptureService : IDisposable
     private nint _mouseHook;
     private nint _foregroundHook;
     private bool _rawRegistered;
+    private bool _acceptInjectedKeyboard; // input thread only, so the hook needs no lock
     private volatile bool _armed;
     private volatile bool _targetFocused;
     private volatile bool _monitorMouse;
@@ -111,6 +114,7 @@ public sealed unsafe class InputCaptureService : IDisposable
 
         _buffer = buffer;
         _options = options;
+        _acceptInjectedKeyboard = options.AcceptInjectedKeyboard;
         _thread = new Thread(ThreadMain) { IsBackground = true, Name = "AnyKBtoPS.Input", Priority = ThreadPriority.Highest };
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
@@ -316,6 +320,7 @@ public sealed unsafe class InputCaptureService : IDisposable
                 case MsgReconfigure:
                     self.UnregisterHotkeys();
                     self.RegisterHotkeys();
+                    self.ApplyInjectedKeyboardOption();
                     self.UpdateForeground(GetForegroundWindow());
                     if (self.Options.Mode == CaptureMode.Disabled)
                     {
@@ -515,6 +520,18 @@ public sealed unsafe class InputCaptureService : IDisposable
         }
     }
 
+    private void ApplyInjectedKeyboardOption()
+    {
+        var accept = Options.AcceptInjectedKeyboard;
+        if (_acceptInjectedKeyboard && !accept)
+        {
+            // The key-up of an injected key would be ignored from now on: never leave it stuck.
+            _buffer.ReleaseAll();
+        }
+
+        _acceptInjectedKeyboard = accept;
+    }
+
     private void UnregisterHotkeys()
     {
         for (var i = 0; i < 4; i++)
@@ -566,7 +583,8 @@ public sealed unsafe class InputCaptureService : IDisposable
         }
 
         var data = (KBDLLHOOKSTRUCT*)lParam;
-        if ((data->flags & LLKHF_INJECTED) != 0 || data->vkCode is 0 or >= 0xFF)
+        var ignoreInjected = (data->flags & LLKHF_INJECTED) != 0 && !self._acceptInjectedKeyboard;
+        if (ignoreInjected || data->vkCode is 0 or >= 0xFF)
         {
             return CallNextHookEx(0, code, wParam, lParam);
         }

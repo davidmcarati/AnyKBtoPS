@@ -76,8 +76,11 @@
               <TextBlock Text="Target processes" Style="{StaticResource Label}" Width="150" />
               <TextBox x:Name="TargetsBox" LostFocus="OnSettingsChanged" ToolTip="Comma-separated, without .exe" />
             </DockPanel>
-            <CheckBox x:Name="SuppressBox" Content="Hide captured keys/buttons from other apps while capturing" Margin="150,0,0,6" Click="OnSettingsChanged" />
-            <CheckBox x:Name="LockCursorBox" Content="Keep the cursor inside the game window while capturing" Margin="150,0,0,10" Click="OnSettingsChanged" />
+            <CheckBox x:Name="SuppressBox" Margin="0,0,0,6" Click="OnSettingsChanged"><TextBlock Text="Hide captured keys/buttons from other apps while capturing" TextWrapping="Wrap" /></CheckBox>
+            <CheckBox x:Name="LockCursorBox" Margin="0,0,0,6" Click="OnSettingsChanged"><TextBlock Text="Keep the cursor inside the game window while capturing" TextWrapping="Wrap" /></CheckBox>
+            <CheckBox x:Name="InjectedBox" Margin="0,0,0,2" Click="OnSettingsChanged"><TextBlock Text="Accept key presses sent by other programs" TextWrapping="Wrap" /></CheckBox>
+            <TextBlock Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="28,0,0,10"
+                       Text="For AutoHotkey, on-screen keyboards and assistive tools. Keep it off unless you use one: any program could then press controller buttons while capture is on. Keyboard only, never the mouse." />
             <DockPanel Style="{StaticResource Row}">
               <TextBlock Text="Virtual controller" Style="{StaticResource Label}" Width="150" />
               <ComboBox x:Name="ControllerTypeBox" SelectionChanged="OnSettingsChanged" />

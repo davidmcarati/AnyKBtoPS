@@ -67,6 +67,21 @@ public sealed class ProfileTests : IDisposable
     }
 
     [Fact]
+    public void Injected_keyboard_input_is_opt_in()
+    {
+        Assert.All(DefaultProfiles.All(), p => Assert.False(p.Capture.AcceptInjectedKeyboard));
+
+        // Profiles saved before the option existed must stay off as well.
+        var profile = DefaultProfiles.Generic();
+        profile.Capture.AcceptInjectedKeyboard = true;
+        var json = ProfileJson.Serialize(profile);
+        Assert.True(ProfileJson.Deserialize(json).Capture.AcceptInjectedKeyboard);
+        var old = System.Text.RegularExpressions.Regex.Replace(json, ",\\s*\"acceptInjectedKeyboard\": true", string.Empty);
+        Assert.DoesNotContain("acceptInjectedKeyboard", old, StringComparison.Ordinal);
+        Assert.False(ProfileJson.Deserialize(old).Capture.AcceptInjectedKeyboard);
+    }
+
+    [Fact]
     public void Newer_schema_is_refused()
     {
         var json = ProfileJson.Serialize(DefaultProfiles.Generic()).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 99", StringComparison.Ordinal);

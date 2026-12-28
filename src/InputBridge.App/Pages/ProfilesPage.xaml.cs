@@ -40,6 +40,7 @@ public partial class ProfilesPage : UserControl, IProfileAware, ILivePage
         TargetsBox.Text = string.Join(", ", p.Capture.TargetProcesses);
         SuppressBox.IsChecked = p.Capture.SuppressInput;
         LockCursorBox.IsChecked = p.Capture.LockCursor;
+        InjectedBox.IsChecked = p.Capture.AcceptInjectedKeyboard;
         ControllerTypeBox.SelectedItem = p.ControllerType;
         RateBox.SelectedItem = p.UpdateRateHz;
         HkCapture.Text = p.Hotkeys.ToggleCapture;
@@ -97,6 +98,7 @@ public partial class ProfilesPage : UserControl, IProfileAware, ILivePage
         p.Capture.TargetProcesses = [.. TargetsBox.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         p.Capture.SuppressInput = SuppressBox.IsChecked == true;
         p.Capture.LockCursor = LockCursorBox.IsChecked == true;
+        p.Capture.AcceptInjectedKeyboard = InjectedBox.IsChecked == true;
         if (ControllerTypeBox.SelectedItem is VirtualControllerType type)
         {
             p.ControllerType = type;

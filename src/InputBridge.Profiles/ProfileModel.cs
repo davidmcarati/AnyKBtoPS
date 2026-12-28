@@ -60,6 +60,13 @@ public sealed class CaptureSettings
 
     /// <summary>While capture is effective, keep the cursor inside the target window.</summary>
     public bool LockCursor { get; set; } = true;
+
+    /// <summary>
+    /// Also accept key presses sent by other programs (SendInput: AutoHotkey, on-screen keyboards,
+    /// assistive tools). Off by default: any program running as the user could then press buttons.
+    /// Keyboard only; injected mouse input is always ignored.
+    /// </summary>
+    public bool AcceptInjectedKeyboard { get; set; }
 }
 
 public sealed class HotkeySettings

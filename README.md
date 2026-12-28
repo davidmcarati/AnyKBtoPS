@@ -101,7 +101,12 @@ dotnet test --solution AnyKBtoPS.slnx -c Release
 
 ## Status
 
-Everything above is implemented and covered by unit tests. **Gameplay with Chiaki-ng, a PS5 and a real DualSense has not been verified yet.** Results go in [COMPATIBILITY.md](docs/COMPATIBILITY.md); nothing is claimed before it is tested.
+Everything above is implemented. Verified on real hardware (Windows 11, unmodified Chiaki-ng 1.10.1, PS5):
+
+- keyboard and mouse control the game
+- DualSense haptics and adaptive triggers keep working next to the virtual controller
+
+Not verified yet: DualSense gyro next to the virtual controller, and older Windows versions. Every result, including reports from users, is in [COMPATIBILITY.md](docs/COMPATIBILITY.md). Reports from other setups are welcome as [issues](https://github.com/davidmcarati/AnyKBtoPS/issues).
 
 ## License
 

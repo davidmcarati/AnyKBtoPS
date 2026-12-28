@@ -382,8 +382,8 @@ public sealed class BridgeEngine : IDisposable
             command();
         }
 
+        frame.Time = now / frequency; // before ReadInto, which times short taps with it
         var oldestEvent = _buffer.ReadInto(frame);
-        frame.Time = now / frequency;
         frame.DeltaSeconds = (now - previous) / frequency;
 
         var mapping = _mapping!;
