@@ -19,8 +19,8 @@
 param(
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs\AnyKBtoPS'),
 
-    # Where to take existing profiles from on the first install.
-    [string]$ImportDataFrom = (Join-Path $PSScriptRoot '..\src\InputBridge.App\bin\Release\net10.0-windows\win-x64\data'),
+    # Where to take existing profiles from on the first install. Default: the build folder.
+    [string]$ImportDataFrom,
 
     [switch]$NoShortcuts,
 
@@ -29,6 +29,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+# Not a parameter default: Windows PowerShell 5.1 leaves $PSScriptRoot empty there with -File.
+if (-not $ImportDataFrom) {
+    $ImportDataFrom = Join-Path $repo 'src\InputBridge.App\bin\Release\net10.0-windows\win-x64\data'
+}
 $project = Join-Path $repo 'src\InputBridge.App\InputBridge.App.csproj'
 $staging = Join-Path ([IO.Path]::GetTempPath()) ('anykbtops-publish-' + [guid]::NewGuid().ToString('N'))
 
