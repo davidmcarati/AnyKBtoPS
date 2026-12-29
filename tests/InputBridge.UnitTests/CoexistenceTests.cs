@@ -235,6 +235,112 @@ public class InputStateBufferTests
         Assert.False(frame.IsDown(key));
     }
 
+    [Theory]
+    [InlineData(0.0)]   // both taps arrive before the loop looks again
+    [InlineData(0.010)] // second tap while the first one is still being stretched
+    [InlineData(0.022)] // second tap right after the release became visible
+    public void Fast_double_tap_shows_a_release_between_the_presses(double gap)
+    {
+        const double Tick = 0.004;
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame();
+        var key = KeyNames.Parse("V");
+        var second = false;
+        var presses = 0;
+        var wasDown = false;
+        double changedAt = 0;
+        buffer.KeyDown(key);
+        buffer.KeyUp(key);
+        for (var i = 0; i < 50; i++)
+        {
+            frame.Time = 1.0 + (i * Tick);
+            if (!second && i > 0 && frame.Time - 1.0 >= gap)
+            {
+                buffer.KeyDown(key);
+                buffer.KeyUp(key);
+                second = true;
+            }
+
+            buffer.ReadInto(frame);
+            var down = frame.IsDown(key);
+            if (down == wasDown)
+            {
+                continue;
+            }
+
+            if (presses > 0)
+            {
+                // Every press and the release between them last at least one 60 fps frame.
+                Assert.True(frame.Time - changedAt >= 1.0 / 60.0);
+            }
+
+            presses += down ? 1 : 0;
+            wasDown = down;
+            changedAt = frame.Time;
+        }
+
+        Assert.Equal(2, presses);
+        Assert.False(wasDown);
+    }
+
+    [Theory]
+    [InlineData(2, false, 2)]
+    [InlineData(3, false, 3)]
+    [InlineData(10, false, InputStateBuffer.MaximumWaitingPresses)] // a burst never keeps pressing for long
+    [InlineData(2, true, 2)]                                        // tap, then hold
+    public void Presses_between_two_ticks_are_all_shown(int taps, bool holdLast, int expected)
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame();
+        var key = KeyNames.Parse("V");
+        for (var i = 0; i < taps; i++)
+        {
+            buffer.KeyDown(key);
+            if (i < taps - 1 || !holdLast)
+            {
+                buffer.KeyUp(key);
+            }
+        }
+
+        var presses = 0;
+        var wasDown = false;
+        for (var i = 0; i < 100; i++)
+        {
+            frame.Time = 1.0 + (i * 0.004);
+            buffer.ReadInto(frame);
+            var down = frame.IsDown(key);
+            presses += down && !wasDown ? 1 : 0;
+            wasDown = down;
+        }
+
+        Assert.Equal(expected, presses);
+        Assert.Equal(holdLast, wasDown);
+    }
+
+    [Fact]
+    public void Quick_re_press_of_a_held_key_shows_a_release()
+    {
+        var buffer = new InputStateBuffer();
+        var frame = new InputFrame { Time = 1.0 };
+        var key = KeyNames.Parse("V");
+        buffer.KeyDown(key);
+        buffer.ReadInto(frame);
+
+        buffer.KeyUp(key);
+        buffer.KeyDown(key); // released and pressed again between two ticks, then held
+        frame.Time = 1.1;
+        buffer.ReadInto(frame);
+        Assert.False(frame.IsDown(key));
+
+        frame.Time = 1.1 + (InputStateBuffer.MinimumReleaseSeconds * 1.1);
+        buffer.ReadInto(frame);
+        Assert.True(frame.IsDown(key));
+
+        frame.Time = 2.0;
+        buffer.ReadInto(frame);
+        Assert.True(frame.IsDown(key));
+    }
+
     [Fact]
     public void Release_all_drops_a_stretched_tap_immediately()
     {

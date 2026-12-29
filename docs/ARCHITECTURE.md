@@ -130,8 +130,9 @@ Conditions:
 - hooks are installed only while capture is armed and removed on disarm, emergency release, session lock and suspend
 - the callbacks only update a lock-free key table and decide pass/block
 - injected input is ignored, except keyboard input when the profile opts in (ADR-012)
-- the Windows key is never blocked
+- the Windows key is never blocked, and neither are Alt and Alt+Tab, so the user can always leave the game (`KeyBlocker`). Alt still works as a game key; Tab goes to the controller only while Alt is up. AnyKBtoPS does not re-send blocked keys, because it never injects input
 - a key-up is blocked only if its key-down was blocked, so other apps never see a stuck key
+- the foreground window is always read with `GetForegroundWindow` (on the foreground event and every 250 ms while armed), never taken from the event: after Alt+Tab the events can end with the task switcher
 - hotkeys are detected inside the hook while armed (otherwise `RegisterHotKey`), so they work even while other keys are suppressed
 
 ### ADR-009: arbitration on top of Chiaki-ng's merge
@@ -153,4 +154,4 @@ The DualSense is read through a shared GENERIC_READ handle (each HID reader gets
 - `CaptureSettings.AcceptInjectedKeyboard` (per profile, **off by default**) lets them through. The cost is that any program running as the user can then press controller buttons while capture is effective. Injected mouse input stays ignored.
 - Turning the option off releases all keys, because the key-up of an injected key would no longer be seen.
 - `VK_PACKET` events (text, not keys) are not mapped. They carry a character instead of a key, and mapping characters would need a second binding model.
-- `InputStateBuffer` latches every press until the update loop has seen it and keeps it visible for at least 20 ms, a little more than one 60 fps frame. Emergency release and disarm are not delayed by this.
+- `InputStateBuffer` latches every press until the update loop has seen it and keeps it visible for at least 20 ms, a little more than one 60 fps frame. A release stays visible for at least 20 ms too, so a fast double tap is two presses. Presses of one key are counted and up to 3 wait their turn; one key can therefore show at most about 25 presses per second, and the rest of a longer burst is dropped. Emergency release and disarm are not delayed by this.

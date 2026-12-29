@@ -6,14 +6,19 @@ namespace InputBridge.Core.Input;
 /// Lock-free hand-off of keyboard/mouse state from the input thread (single writer) to the
 /// update loop (single reader). Keys are level state; mouse motion and wheel are accumulated
 /// and consumed exactly once by <see cref="ReadInto"/>. A tap that starts and ends between two
-/// reads is latched, so it is never lost. Nothing is ever logged or persisted.
+/// reads is latched, so it is never lost, and two presses of one key always have a visible release
+/// between them. Nothing is ever logged or persisted.
 /// </summary>
 public sealed class InputStateBuffer
 {
     private readonly ulong[] _pressOrder = new ulong[InputKey.CodeSpace];
-    private readonly ulong[] _pendingPress = new ulong[InputKey.CodeSpace]; // set by a press, cleared by the reader
+    private readonly ulong[] _lastPress = new ulong[InputKey.CodeSpace];    // order of the newest press, kept after its release
+    private readonly int[] _pressCount = new int[InputKey.CodeSpace];
+    private readonly int[] _discardedCount = new int[InputKey.CodeSpace];   // presses before this are void (ReleaseAll)
+    private readonly int[] _takenCount = new int[InputKey.CodeSpace];       // reader only: presses shown so far
     private readonly ulong[] _shownOrder = new ulong[InputKey.CodeSpace];   // reader only
     private readonly double[] _shownUntil = new double[InputKey.CodeSpace]; // reader only
+    private readonly double[] _releasedUntil = new double[InputKey.CodeSpace]; // reader only
     private int _releaseGeneration;
     private int _seenGeneration;
     private ulong _sequence;
@@ -33,6 +38,18 @@ public sealed class InputStateBuffer
     /// </summary>
     public const double MinimumPressSeconds = 0.020;
 
+    /// <summary>
+    /// A release stays visible at least this long before the same key shows as pressed again, so a
+    /// fast double tap is two presses for the game. Up to <see cref="MaximumWaitingPresses"/> wait meanwhile.
+    /// </summary>
+    public const double MinimumReleaseSeconds = 0.020;
+
+    /// <summary>
+    /// Presses of one key that may wait to be shown. Further ones are dropped, so the game never
+    /// keeps receiving old presses after a burst.
+    /// </summary>
+    public const int MaximumWaitingPresses = 3;
+
     /// <summary>Total raw events received (for rate statistics).</summary>
     public long TotalEvents => Interlocked.Read(ref _events);
 
@@ -51,7 +68,8 @@ public sealed class InputStateBuffer
         {
             var order = ++_sequence;
             Volatile.Write(ref _pressOrder[key.Code], order);
-            Volatile.Write(ref _pendingPress[key.Code], order);
+            Volatile.Write(ref _lastPress[key.Code], order);
+            Volatile.Write(ref _pressCount[key.Code], _pressCount[key.Code] + 1);
             Interlocked.Exchange(ref _lastKeyPressTimestamp, Stopwatch.GetTimestamp());
         }
     }
@@ -91,7 +109,7 @@ public sealed class InputStateBuffer
         for (var i = 0; i < _pressOrder.Length; i++)
         {
             Volatile.Write(ref _pressOrder[i], 0UL);
-            Volatile.Write(ref _pendingPress[i], 0UL);
+            Volatile.Write(ref _discardedCount[i], Volatile.Read(ref _pressCount[i]));
         }
 
         // The reader drops its stretched taps too: a release is never delayed.
@@ -105,7 +123,8 @@ public sealed class InputStateBuffer
 
     /// <summary>
     /// Copies key state and consumes accumulated motion into <paramref name="frame"/>.
-    /// <see cref="InputFrame.Time"/> must already be set; it times <see cref="MinimumPressSeconds"/>.
+    /// <see cref="InputFrame.Time"/> must already be set; it times <see cref="MinimumPressSeconds"/>
+    /// and <see cref="MinimumReleaseSeconds"/>.
     /// Returns the timestamp of the oldest event consumed (0 if none) for latency measurement.
     /// </summary>
     public long ReadInto(InputFrame frame)
@@ -117,38 +136,35 @@ public sealed class InputStateBuffer
         {
             _seenGeneration = generation;
             Array.Clear(_shownOrder);
+            Array.Clear(_releasedUntil);
         }
 
         for (var i = 0; i < _pressOrder.Length; i++)
         {
-            var order = Volatile.Read(ref _pressOrder[i]);
-            if (Volatile.Read(ref _pendingPress[i]) != 0)
+            var count = Volatile.Read(ref _pressCount[i]);
+            var discarded = Volatile.Read(ref _discardedCount[i]);
+            if (discarded - _takenCount[i] > 0)
             {
-                var pending = Interlocked.Exchange(ref _pendingPress[i], 0UL);
-                order = order != 0 ? order : pending;
+                _takenCount[i] = discarded;
             }
 
-            if (order != 0)
+            // The shown press ended, or a newer one waits: show the release once the press was long enough.
+            if (_shownOrder[i] != 0
+                && (Volatile.Read(ref _pressOrder[i]) == 0 || count - _takenCount[i] > 0)
+                && frame.Time >= _shownUntil[i])
             {
-                if (order != _shownOrder[i])
-                {
-                    _shownOrder[i] = order;
-                    _shownUntil[i] = frame.Time + MinimumPressSeconds;
-                }
-            }
-            else if (_shownOrder[i] != 0)
-            {
-                if (frame.Time < _shownUntil[i])
-                {
-                    order = _shownOrder[i];
-                }
-                else
-                {
-                    _shownOrder[i] = 0;
-                }
+                _shownOrder[i] = 0;
+                _releasedUntil[i] = frame.Time + MinimumReleaseSeconds;
             }
 
-            table[i] = order;
+            if (_shownOrder[i] == 0 && count - _takenCount[i] > 0 && frame.Time >= _releasedUntil[i])
+            {
+                _takenCount[i] = Math.Max(_takenCount[i], count - MaximumWaitingPresses) + 1;
+                _shownOrder[i] = Volatile.Read(ref _lastPress[i]);
+                _shownUntil[i] = frame.Time + MinimumPressSeconds;
+            }
+
+            table[i] = _shownOrder[i];
         }
 
         frame.MouseDx = (int)Math.Clamp(Interlocked.Exchange(ref _mouseDx, 0), int.MinValue, int.MaxValue);

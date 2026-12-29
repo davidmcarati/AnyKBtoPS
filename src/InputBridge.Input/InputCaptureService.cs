@@ -82,7 +82,7 @@ public sealed unsafe class InputCaptureService : IDisposable
     private readonly InputStateBuffer _buffer;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new();
-    private readonly bool[] _suppressedDown = new bool[InputKey.CodeSpace];
+    private readonly KeyBlocker _blocker = new(); // input thread only
     private readonly bool[] _hotkeyDown = new bool[InputKey.CodeSpace];
     private readonly Lock _optionsGate = new();
     private CaptureOptions _options;
@@ -285,6 +285,7 @@ public sealed unsafe class InputCaptureService : IDisposable
                     self.OnHotkey((int)wParam - HotkeyIdBase);
                     return 0;
                 case WM_TIMER when wParam == CursorTimerId:
+                    self.UpdateForeground(GetForegroundWindow());
                     self.UpdateCursorClip();
                     return 0;
                 case WM_WTSSESSION_CHANGE:
@@ -354,7 +355,7 @@ public sealed unsafe class InputCaptureService : IDisposable
         }
 
         _buffer.ReleaseAll();
-        Array.Clear(_suppressedDown);
+        _blocker.Reset();
         Array.Clear(_hotkeyDown);
         var module = GetModuleHandleW(null);
         _keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, &KeyboardProc, module, 0);
@@ -382,7 +383,7 @@ public sealed unsafe class InputCaptureService : IDisposable
         ReleaseCursor();
         UpdateRawRegistration();
         _buffer.ReleaseAll();
-        Array.Clear(_suppressedDown);
+        _blocker.Reset();
         if (wasArmed && raiseEvent)
         {
             ArmedChanged?.Invoke(false);
@@ -619,7 +620,10 @@ public sealed unsafe class InputCaptureService : IDisposable
 
         if (isDown)
         {
-            self._buffer.KeyDown(key);
+            if (!self._blocker.IsWindowSwitch(key))
+            {
+                self._buffer.KeyDown(key);
+            }
         }
         else if (isUp)
         {
@@ -684,33 +688,9 @@ public sealed unsafe class InputCaptureService : IDisposable
         return self.ShouldBlock(key, isDown, isUp) ? 1 : CallNextHookEx(0, code, wParam, lParam);
     }
 
-    /// <summary>
-    /// Blocks a key only while capture is effective and suppression is on. A key-up is blocked only
-    /// if its key-down was blocked, so other applications never see a stuck key.
-    /// </summary>
-    private bool ShouldBlock(InputKey key, bool isDown, bool isUp)
-    {
-        if (key.Code is 0x5B or 0x5C)
-        {
-            return false; // never swallow the Windows key
-        }
-
-        if (isDown)
-        {
-            var block = Effective && Options.Suppress;
-            _suppressedDown[key.Code] = block;
-            return block;
-        }
-
-        if (isUp)
-        {
-            var block = _suppressedDown[key.Code];
-            _suppressedDown[key.Code] = false;
-            return block;
-        }
-
-        return false;
-    }
+    /// <summary>Blocks a key only while capture is effective and suppression is on (see <see cref="KeyBlocker"/>).</summary>
+    private bool ShouldBlock(InputKey key, bool isDown, bool isUp) =>
+        _blocker.ShouldBlock(key, isDown, isUp, Effective && Options.Suppress);
 
     [UnmanagedCallersOnly]
     private static void WinEventProc(nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint thread, uint time)
@@ -723,7 +703,9 @@ public sealed unsafe class InputCaptureService : IDisposable
 
         try
         {
-            self.UpdateForeground(hwnd);
+            // Not the event's window: after Alt+Tab the switcher's event can arrive last, and capture
+            // would stay off in the game. The timer checks again in case the event came too early.
+            self.UpdateForeground(GetForegroundWindow());
             self.UpdateCursorClip();
         }
 #pragma warning disable CA1031
